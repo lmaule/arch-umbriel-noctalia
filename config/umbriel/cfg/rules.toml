@@ -37,3 +37,25 @@ match.title = "^notificationtoasts_.+_desktop"
 default_position = { x = 10, y = 10, anchor = "bottom_right" }
 default_focused = false
 default_pinned = true
+
+# Bitwarden extension pop-out (Helium/Chromium): a small floating box, centred.
+# Chromium names extension windows "<browser>-<extension id>-<profile>".
+[[window_rule]]
+match.app_id = "^[a-z-]+-nngceckbapebfimnlniiiahkandclblb-"
+default_floating = true
+default_floating_size_px = { width = 420, height = 640 }
+
+# Example: send Steam and Faugus Launcher to a "Gaming" workspace.
+# The workspace must exist, so uncomment the [[workspace]] block too (or use
+# a workspace you already have, by name or number). Check app IDs with
+# `umbriel windows`.
+# [[workspace]]
+# name = "Gaming"
+#
+# [[window_rule]]
+# match.app_id = "^steam$"
+# default_workspace = "Gaming"
+#
+# [[window_rule]]
+# match.app_id = "[Ff]augus"
+# default_workspace = "Gaming"

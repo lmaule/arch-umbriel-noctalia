@@ -104,6 +104,7 @@ To save time, AUR packages are built without debug info, link-time optimisation 
   and is also the Open/Save dialog in other apps, in Noctalia's colours.
 - Luciole's sidebar lists Documents, Downloads, Music, Pictures and Videos, and its "Open Terminal Here" uses kitty.
 - Network shares are discoverable, and `.local` hostnames resolve.
+- Window rules float Picture-in-Picture video, Steam's small windows and the Bitwarden extension's pop-out (a small box in the middle of the screen).
 
 Every system file it edits is backed up first as `<file>.bak.<timestamp>`, and re-running it is safe.
 
@@ -184,6 +185,10 @@ Edit the files in `~/.config/umbriel/cfg/`; Umbriel applies them as soon as you 
 (or run `umbriel config validate`). Noctalia settings changed in its
 Settings window are saved separately, in `~/.local/state/noctalia/settings.toml`.
 
+`rules.toml` and `input.toml` also include examples that are commented out because they depend on your machine:
+sending Steam and Faugus to a "Gaming" workspace, and mapping a touchscreen to its monitor (find the name with
+`umbriel outputs`). Uncomment them and set your own workspace or monitor name. Check a window's app ID with `umbriel windows`.
+
 <details>
 <summary><b>Repo layout</b></summary>
 
@@ -196,10 +201,10 @@ config/                       → copied to ~/.config/
 │   └── cfg/
 │       ├── general.toml      # autostart, workspaces, hot corner
 │       ├── environment.toml  # environment variables (Qt theme, Electron)
-│       ├── input.toml        # keyboard, touchpad, mouse, cursor
+│       ├── input.toml        # keyboard, touchpad, mouse, cursor, touchscreen example
 │       ├── appearance.toml   # borders, rounded corners
 │       ├── layout.toml       # scrolling layout, gaps, column widths
-│       ├── rules.toml        # window rules
+│       ├── rules.toml        # window rules (+ Gaming workspace example)
 │       ├── blur.toml         # blur (left out with --no-blur)
 │       ├── keybinds.toml     # all keybinds
 │       └── outputs.toml      # monitor setup (commented example)

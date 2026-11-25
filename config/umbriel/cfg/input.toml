@@ -20,3 +20,10 @@ follows_mouse = "sloppy"   # focus the window under the pointer
 [input.cursor]
 theme = "capitaine-cursors"
 size = 24
+
+# Touchscreen: map touch to the monitor it is built into, so taps land in the
+# right place on multi-monitor setups. Find the name with `umbriel outputs`
+# (e.g. eDP-1 for a laptop panel, DP-5 for an external touch monitor).
+# [input.touch]
+# enabled = true
+# map_to_output = "eDP-1"
