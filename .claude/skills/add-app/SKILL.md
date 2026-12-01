@@ -15,12 +15,15 @@ MIME defaults, portal or config files). Don't proceed on a guessed name.
 
 ## 2. Put it in `install-umbrinoc.sh`
 - **Official-repo packages:** add to the matching `PKGS_*` array near the top
-  (`PKGS_DESKTOP`, `PKGS_ZSH`, `PKGS_FONTS`, `PKGS_FILES`, `PKGS_APPS`,
-  `PKGS_GAMING`, `PKGS_KEYRING`, `PKGS_THEMING`; AMD packages go in
-  `amd_packages()`). `step_packages` installs them all in one pacman run and
-  each step re-installs its own list with `--needed`.
-  Optional apps (failure must not stop the install) go in `PKGS_APPS`, and
-  their step uses `install_one_of "Label" pkg || true`.
+  (`PKGS_DESKTOP`, `PKGS_ZSH`, `PKGS_FONTS`, `PKGS_FILES`, `PKGS_KEYRING`,
+  `PKGS_THEMING`; AMD packages go in `amd_packages()`). `step_packages`
+  installs them all in one pacman run and each step re-installs its own list
+  with `--needed`.
+  The installer deliberately has no general apps/gaming step: the owner
+  installs Steam, games, VMs, LACT and most apps themselves. Ask before adding
+  one back. Optional apps (failure must not stop the install) use
+  `install_one_of "Label" pkg || true`, checked with `pacman -Si` in
+  `step_packages` like `PKGS_FILES_OPTIONAL`.
 - **AUR packages:** in the step that owns them, use
   `install_one_of "Label" pkg-bin pkg || true` for optional apps (first found
   wins, failures become summary warnings) or `install_pkg pkg` for core parts.

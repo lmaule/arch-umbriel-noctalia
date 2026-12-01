@@ -3,8 +3,8 @@
 <p align="center">
   <b>A one-script Umbriel + Noctalia desktop for Arch Linux</b><br>
   Turns a fresh Arch install into a complete <a href="https://github.com/noctalia-dev/umbriel">Umbriel</a> desktop with the
-  <a href="https://github.com/noctalia-dev/noctalia">Noctalia</a> shell and login screen, AMD drivers, apps,
-  fonts and a themed zsh — from the official repos and the AUR, no Flatpak.
+  <a href="https://github.com/noctalia-dev/noctalia">Noctalia</a> shell and login screen, AMD drivers, the
+  Helium browser, fonts and a themed zsh — from the official repos and the AUR, no Flatpak.
 </p>
 
 <p align="center">
@@ -24,8 +24,9 @@
 - **Matching colours everywhere:** GTK, Qt, kitty and btop follow Noctalia's theme.
 - **CachyOS repos and kernel:** packages built for your CPU, the `linux-cachyos` kernel as the default boot entry
   (Arch's kernel stays as a fallback), and ready-built Umbriel, Helium and more, so the install compiles far less.
-- **AMD RX 9000 ready:** Mesa/RADV, firmware, 32-bit drivers and LACT, detected automatically.
-- **Apps and gaming:** Helium, Steam, Discord, Spotify, Zed, qBittorrent, ProtonPlus, Claude Desktop, MangoHud, Faugus Launcher, VM Curator.
+- **AMD RX 9000 ready:** Mesa/RADV, firmware and 32-bit drivers, detected automatically.
+- **Your apps, your choice:** only the Helium browser is installed; Steam, games, VMs and other apps are left for you
+  (multilib is enabled, so Steam installs straight away with `sudo pacman -S steam`).
 - **A friendly installer:** questions up front, one password prompt, a progress screen, retry/skip on errors, and a full log.
 
 ## Quick start
@@ -73,21 +74,19 @@ After rebooting, choose the **Umbriel** session at the Noctalia login screen.
 |---|---|
 | Desktop | Umbriel¹ (with its screen-sharing portal and Xwayland), `noctalia`, `xdg-desktop-portal-gtk`, PipeWire, `polkit`, `upower`, `ddcutil`, `quickshell` |
 | Login screen | `greetd`, `noctalia-greeter` |
-| AMD GPU | `mesa`, `vulkan-radeon`, `linux-firmware-amdgpu`, 32-bit drivers, `lact`, `rocm-smi-lib`, `vulkan-tools`, `mesa-utils`, `libva-utils` |
+| AMD GPU | `mesa`, `vulkan-radeon`, `linux-firmware-amdgpu`, 32-bit drivers, `rocm-smi-lib`, `vulkan-tools`, `mesa-utils`, `libva-utils` |
 | Terminal & shell | `kitty`, `zsh` (completions, autosuggestions, syntax highlighting), `starship`, `btop`, `fastfetch` |
 | Fonts | `noto-fonts`, `noto-fonts-cjk`, `noto-fonts-emoji`, `ttf-jetbrains-mono-nerd`, Nerd Font symbols |
 | Files | Luciole¹, `xdg-user-dirs`, `gvfs` (phones, SMB, NFS, network discovery, iPhone, cameras), `avahi`, `nss-mdns`, thumbnail/archive helpers (`ffmpeg`, `ffmpegthumbnailer`, `poppler`, `7zip`), `xdg-terminal-exec` |
 | Passwords | `gnome-keyring`, `libsecret`, `seahorse` |
 | Theming | `adw-gtk-theme`, `nwg-look`, `qt5ct`, `qt6ct`, `capitaine-cursors`, `dconf` |
-| Apps | Helium¹, Steam, Discord, Spotify¹, ProtonPlus¹, Claude Desktop¹, `qbittorrent`, `zed` |
-| Gaming & VMs | `mangohud`, `goverlay`, Faugus Launcher¹, VM Curator¹ (+ `edk2-ovmf` and `swtpm` for UEFI / Windows 11 VMs) |
+| Browser | Helium¹ |
 
 With CachyOS (the default), the CachyOS repos (`[cachyos]` plus the `v3`, `v4` or `znver4` set that suits your CPU) are
 added above Arch's, a full update swaps in their optimised builds (including Mesa and pacman), and `linux-cachyos` +
-`linux-cachyos-headers` are installed. Umbriel, Helium, Claude Desktop, ProtonPlus, Faugus, the Noctalia greeter and
-`paru` then come ready-built from CachyOS instead of the AUR.
+`linux-cachyos-headers` are installed. Umbriel, Helium, the Noctalia greeter and `paru` then come ready-built from CachyOS instead of the AUR.
 
-¹ From the AUR (`umbriel-git`, `luciole-git`, `helium-browser-bin`, `spotify`, `protonplus`, `claude-desktop`, `faugus-launcher`, `vm-curator-bin`).
+¹ From the AUR (`umbriel-git`, `luciole-git`, `helium-browser-bin`).
 AUR packages are maintained by the community, not by the app developers. If no AUR helper is installed, `paru` is set up first.
 To save time, AUR packages are built without debug info, link-time optimisation or test suites (your own `makepkg.conf` isn't changed).
 
@@ -125,7 +124,7 @@ Every system file it edits is backed up first as `<file>.bak.<timestamp>`, and r
 | `Mod+Return` | Terminal (kitty) | | `Mod+Q` | Close window |
 | `Mod+B` | Browser (Helium) | | `Mod+T` | Toggle floating |
 | `Mod+E` | Files (Luciole) | | `Mod+F` | Maximise column |
-| `Mod+Shift+E` | Text editor (Zed) | | `Mod+O` | Overview |
+| `Mod+Shift+E` | Text editor (Zed, if installed) | | `Mod+O` | Overview |
 | `Mod` (tap) or `Mod+Space` | App launcher | | `Mod+1`…`9` | Go to workspace |
 | `Mod+S` | Control center | | `Alt+Tab` | Window switcher |
 | `Mod+Shift+S` | Noctalia settings | | `Ctrl+Shift+1/2/3` | Screenshot: region / screen / window |
@@ -141,7 +140,7 @@ Every system file it edits is backed up first as `<file>.bak.<timestamp>`, and r
 | `Mod+Return` | kitty |
 | `Mod+B` | Helium |
 | `Mod+E` | Luciole |
-| `Mod+Shift+E` | Zed |
+| `Mod+Shift+E` | Zed (install it yourself: `sudo pacman -S zed`) |
 | **Noctalia** | |
 | `Mod` (tap), `Mod+Space` or `Mod+Ctrl+Return` | Launcher |
 | `Mod+S` | Control center |
@@ -242,7 +241,6 @@ copy your changes back.
 ## After installing
 
 - **Check the GPU:** `vulkaninfo --summary` should list your Radeon card with the RADV driver.
-- **GPU control:** open LACT for fan curves and power limits. Overclocking must be enabled in LACT's settings, then reboot.
 - **More Noctalia commands:** `noctalia msg --help` lists everything you can bind to a key.
 
 ## CachyOS kernel and boot entries
@@ -272,7 +270,7 @@ curl -O https://mirror.cachyos.org/cachyos-repo.tar.xz && tar xvf cachyos-repo.t
 | CachyOS step failed at the full update | Usually a package conflict pacman won't resolve on its own. Run `sudo pacman -Syu` yourself, answer its questions, then re-run the installer. |
 | A step failed | Press **r** to retry, or check `~/umbrinoc-install.log`. Run with `--verbose` to watch the output live. |
 | AMD step says *skipped* | The start screen says whether an AMD GPU was found. Use `--amd-gpu` to force it. |
-| Steam says *Couldn't set up Steam data* | Something made `~/.steam/steam` a plain folder instead of a link. Re-run the installer (it fixes this and keeps a backup), or run `mv ~/.steam ~/.steam.old` and start Steam again. |
+| Steam says *Couldn't set up Steam data* | Something made `~/.steam/steam` a plain folder instead of a link. Run `mv ~/.steam ~/.steam.old` and start Steam again. |
 | Open/Save dialogs in apps don't appear | Luciole is still young. Delete the `FileChooser` line in `~/.config/xdg-desktop-portal/umbriel-portals.conf`, then log out and back in, to use GTK's dialog instead. |
 | Saved passwords keep asking to be unlocked | Open *Passwords and Keys* and make sure the **Login** keyring's password matches your login password. |
 | Umbriel ignores your config edits | Run `umbriel config validate` to see the error. Your previous config is in `~/.config/umbriel.bak.*`. |
@@ -284,7 +282,7 @@ curl -O https://mirror.cachyos.org/cachyos-repo.tar.xz && tar xvf cachyos-repo.t
 ## Testing
 
 On every push, and every Monday, a [GitHub test](.github/workflows/install-test.yml) runs the installer in an Arch
-Linux container with real packages, validates the Umbriel config with Umbriel, and checks the installed files and apps.
+Linux container with real packages, validates the Umbriel config with Umbriel, and checks the installed files and packages.
 A container can't boot or test the login screen and GPU, so the first install on real hardware is the final check.
 It runs with the CachyOS repos and kernel; there's no bootloader in a container, so the boot entry is tested locally
 (`local-test` skill, with a fake systemd-boot `/boot`).

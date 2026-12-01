@@ -444,8 +444,6 @@ PKGS_FILES=(xdg-user-dirs xdg-utils
 #   gvfs-wsdd: find Windows (SMB) machines   gvfs-afc: iPhone/iPad files
 #   gvfs-gphoto2: cameras (PTP)              ffmpegthumbnailer: video thumbnails
 PKGS_FILES_OPTIONAL=(gvfs-wsdd gvfs-afc gvfs-gphoto2 ffmpegthumbnailer)
-PKGS_APPS=(discord qbittorrent zed)       # optional apps from the repos
-PKGS_GAMING=(mangohud goverlay edk2-ovmf swtpm)
 PKGS_KEYRING=(gnome-keyring libsecret seahorse)
 PKGS_THEMING=(adw-gtk-theme nwg-look qt5ct qt6ct capitaine-cursors dconf)
 
@@ -534,20 +532,16 @@ step_cachyos() {
 step_packages() {
   local -a all=()
   local p
-  ensure_multilib || true   # Steam and the 32-bit drivers need it
+  ensure_multilib || true   # 32-bit drivers (and Steam, if you install it) need it
 
   all+=("${PKGS_DESKTOP[@]}" "${PKGS_ZSH[@]}" "${PKGS_FONTS[@]}" "${PKGS_FILES[@]}"
-        "${PKGS_GAMING[@]}" "${PKGS_KEYRING[@]}" "${PKGS_THEMING[@]}")
-  for p in "${PKGS_FILES_OPTIONAL[@]}" "${PKGS_APPS[@]}" "$SHELL_PKG"; do
+        "${PKGS_KEYRING[@]}" "${PKGS_THEMING[@]}")
+  for p in "${PKGS_FILES_OPTIONAL[@]}" "$SHELL_PKG"; do
     if pacman -Si "$p" &>/dev/null; then all+=("$p"); fi
   done
   if [[ $AMD_GPU == yes ]]; then
     amd_packages
-    all+=("${AMD_PKGS[@]}" lact)
-  fi
-  if multilib_enabled; then
-    all+=(steam lib32-mangohud)
-    if [[ $AMD_GPU == yes ]]; then all+=(lib32-mesa lib32-vulkan-radeon); fi
+    all+=("${AMD_PKGS[@]}")
   fi
   if [[ $WITH_GREETER -eq 1 ]]; then
     all+=(greetd)
@@ -593,11 +587,6 @@ step_amd() {
       fi
     fi
   done
-
-  # LACT: GPU monitoring, fan curves, power limits and overclocking.
-  info "Installing LACT (GPU control panel)"
-  sudo pacman -S --needed --noconfirm lact
-  svc_enable lactd.service
 
   mesa_ver=$(pacman -Q mesa | awk '{print $2}' | sed -E 's/^[0-9]+://; s/-.*//')
   if ! version_ge "$mesa_ver" 25.0; then
@@ -831,107 +820,6 @@ step_helium() {
   fi
 }
 
-# Do Steam's first-run data setup now, exactly as its launcher would.
-# Steam expects ~/.steam/steam to be a symlink to ~/.local/share/Steam. If
-# anything creates ~/.steam/steam as a plain folder first, Steam's launcher
-# puts its link *inside* that folder and then fails with "Couldn't set up
-# Steam data". Setting it up here makes the link exist before any other tool
-# (or a first launch) can touch it, and moves a stray folder out of the way.
-setup_steam_data() {
-  local boot=/usr/lib/steam/bootstraplinux_ubuntu12_32.tar.xz
-  local data="${XDG_DATA_HOME:-$HOME/.local/share}/Steam" link="$HOME/.steam/steam" bak
-  [[ -f $boot ]] || return 0
-  if [[ -x "$(readlink -f "$link" 2>/dev/null)/steam.sh" ]]; then
-    info "Steam's data folder is already set up"
-    return 0
-  fi
-  mkdir -p "$HOME/.steam"
-  if [[ -e $link && ! -L $link ]]; then
-    bak="$link.bak.$(date +%Y%m%d-%H%M%S)"
-    warn "$link was a plain folder, which stops Steam starting; moved it to $bak"
-    mv "$link" "$bak"
-  fi
-  if [[ ! -x $data/steam.sh ]]; then
-    info "Setting up Steam's data folder ($data)"
-    ( umask 077; mkdir -p "$data" && tar -xJf "$boot" -C "$data" )
-  fi
-  ln -sfn "$data" "$link"
-}
-
-# Apps: Steam, Discord, Spotify, ProtonPlus, Claude Desktop (no Flatpak).
-# Each app is optional: a failure is reported in the summary, not fatal.
-step_apps() {
-  local -a steam_pkgs
-  local spotify_key=E1096BCBFF6D418796DE78515384CE82BA52C83A
-
-  # Steam (official, multilib). Needs the 32-bit graphics drivers too.
-  if ensure_multilib; then
-    steam_pkgs=(steam)
-    if [[ $AMD_GPU == yes ]]; then steam_pkgs+=(lib32-mesa lib32-vulkan-radeon); fi
-    info "Installing Steam"
-    if sudo pacman -S --needed --noconfirm "${steam_pkgs[@]}"; then
-      setup_steam_data || warn "Couldn't pre-set up Steam's data folder; Steam will do it on first launch."
-    else
-      warn "Steam failed to install — skipped. See the log for details."
-    fi
-  else
-    warn "[multilib] is not enabled — Steam skipped."
-  fi
-
-  # Discord (official Arch repo).
-  install_one_of "Discord" discord || true
-
-  # Spotify: the AUR 'spotify' package (most-voted Spotify package on the AUR),
-  # which repackages Spotify's official client. Its build checks Spotify's
-  # signature, so import Spotify's public signing key into your keyring first.
-  if ! gpg --list-keys "$spotify_key" &>/dev/null; then
-    info "Importing Spotify's package signing key"
-    curl -fsSL https://download.spotify.com/debian/pubkey_5384CE82BA52C83A.gpg | gpg --import - \
-      || warn "Could not import Spotify's key — the Spotify build may fail."
-  fi
-  if pacman -Qq spotify-launcher &>/dev/null && [[ $REMOVE_SPOTIFY_LAUNCHER -eq 1 ]]; then
-    sudo pacman -Rns --noconfirm spotify-launcher
-  fi
-  ensure_aur_helper
-  if pacman -Qq spotify &>/dev/null; then
-    info "Spotify already installed"
-  else
-    info "Installing Spotify (spotify from the AUR)"
-    "$AUR_HELPER" -S --needed --noconfirm spotify \
-      || warn "Spotify failed to install — skipped. See the log for details."
-  fi
-
-  # ProtonPlus: manages Proton-GE / Wine-GE etc. for Steam, Lutris, Heroic (AUR).
-  install_one_of "ProtonPlus" protonplus || true
-
-  # Claude Desktop: the AUR package repackages Anthropic's official Linux build
-  # (downloaded from downloads.claude.ai); the AUR packaging itself is community-run.
-  install_one_of "Claude Desktop" claude-desktop || true
-
-  # qBittorrent (torrent client) and Zed (code editor; its command is `zeditor`).
-  install_one_of "qBittorrent" qbittorrent || true
-  install_one_of "Zed" zed || true
-}
-
-# Gaming tools and VMs. Optional like the apps above: failures are reported in
-# the summary, not fatal.
-#   mangohud:        FPS / temperature / frame-time overlay (lib32 for 32-bit games)
-#   goverlay:        GUI for configuring MangoHud
-#   faugus-launcher: runs Windows games outside Steam with UMU-Launcher (AUR)
-#   vm-curator-bin:  terminal app for QEMU/KVM virtual machines (AUR, prebuilt —
-#                    no Rust build; the source package is the fallback); edk2-ovmf
-#                    adds UEFI boot and swtpm a TPM, both needed for Windows 11 VMs
-step_gaming_vms() {
-  local -a pkgs=("${PKGS_GAMING[@]}")
-  if multilib_enabled; then pkgs+=(lib32-mangohud); fi
-  info "Installing MangoHud, GOverlay and VM firmware (UEFI/TPM)"
-  sudo pacman -S --needed --noconfirm "${pkgs[@]}" \
-    || warn "MangoHud/GOverlay failed to install — skipped. See the log for details."
-
-  install_one_of "Faugus Launcher" faugus-launcher || true
-  install_one_of "VM Curator" vm-curator-bin vm-curator || true
-}
-
 # GNOME Keyring (stores share/Wi-Fi/app passwords), unlocked at login
 step_keyring() {
   local login_pam f
@@ -1117,21 +1005,19 @@ EOF
 
 # Step list: function | title shown on screen.
 STEP_FN=(step_update step_cachyos step_packages step_aur step_amd step_desktop step_zsh step_fonts step_files
-         step_helium step_apps step_gaming_vms step_keyring step_noctalia step_theming step_config
+         step_helium step_keyring step_noctalia step_theming step_config
          step_greeter)
 STEP_TITLE=(
   "Updating Arch"
   "CachyOS repos and kernel"
   "Packages from the repos"
   "AUR helper (paru)"
-  "AMD GPU drivers + LACT"
+  "AMD GPU drivers"
   "Umbriel and desktop tools"
   "zsh, Starship and fastfetch"
   "Fonts"
   "Luciole, phones and network shares"
   "Helium browser"
-  "Apps (Steam, Discord, Spotify, Zed, ...)"
-  "MangoHud, GOverlay, Faugus, VM Curator"
   "GNOME Keyring"
   "Noctalia shell"
   "GTK and Qt theming"
@@ -1332,7 +1218,7 @@ echo; banner; echo
 printf '  %sThis will install and set up:%s\n' "$BOLD" "$RST"
 printf '   %s%s%s Umbriel, %s%s\n' "$ACC" "$SYM_DOT" "$RST" "$SHELL_PKG" "$([[ $WITH_GREETER -eq 1 ]] && echo ", $GREETER_PKG (login screen)")"
 if [[ $AMD_GPU == yes ]]; then
-  printf '   %s%s%s AMD GPU drivers and LACT\n' "$ACC" "$SYM_DOT" "$RST"
+  printf '   %s%s%s AMD GPU drivers\n' "$ACC" "$SYM_DOT" "$RST"
 else
   printf '   %s%s No AMD GPU found, so the AMD driver step will be skipped (use --amd-gpu to force it).%s\n' "$MUT" "$SYM_DOT" "$RST"
 fi
@@ -1344,9 +1230,7 @@ if [[ $WITH_CACHYOS -eq 1 ]]; then
     printf '   %s%s This CPU is older than x86-64-v3, which CachyOS needs, so its repos and kernel are skipped.%s\n' "$MUT" "$SYM_DOT" "$RST"
   fi
 fi
-printf '   %s%s%s kitty, zsh + Starship, fonts, Luciole, GNOME Keyring, GTK/Qt theming\n' "$ACC" "$SYM_DOT" "$RST"
-printf '   %s%s%s Helium, Steam, Discord, Spotify, ProtonPlus, Claude Desktop, qBittorrent, Zed\n' "$ACC" "$SYM_DOT" "$RST"
-printf '   %s%s%s MangoHud, GOverlay, Faugus Launcher, VM Curator\n' "$ACC" "$SYM_DOT" "$RST"
+printf '   %s%s%s kitty, zsh + Starship, fonts, Luciole, Helium, GNOME Keyring, GTK/Qt theming\n' "$ACC" "$SYM_DOT" "$RST"
 printf '   %s%s%s your Umbriel + Noctalia config (an existing one is backed up first)\n\n' "$ACC" "$SYM_DOT" "$RST"
 
 confirm "Continue?" || exit 0
@@ -1370,10 +1254,6 @@ fi
 REMOVE_NAUTILUS=0
 if pacman -Qq nautilus &>/dev/null; then
   confirm "Remove Nautilus? (replaced by Luciole)" && REMOVE_NAUTILUS=1
-fi
-REMOVE_SPOTIFY_LAUNCHER=0
-if pacman -Qq spotify-launcher &>/dev/null; then
-  confirm "Remove spotify-launcher? (replaced by the AUR 'spotify' package)" && REMOVE_SPOTIFY_LAUNCHER=1
 fi
 
 # sudo: ask for the password once here, then hand it to every later sudo call

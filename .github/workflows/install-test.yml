@@ -67,12 +67,9 @@ jobs:
           grep -qE '^\[cachyos-(v3|v4|znver4)\]' /etc/pacman.conf
           test -f /boot/vmlinuz-linux-cachyos                          # CachyOS kernel installed
           pacman -Sl cachyos | grep -q ' umbriel .*installed'           # Umbriel came ready-built from CachyOS
-          test -L $h/.steam/steam && test -x $h/.local/share/Steam/steam.sh   # Steam's data pre-set up
           test -f /usr/share/wayland-sessions/umbriel.desktop          # listed at the login screen
-          for p in umbriel xdg-desktop-portal-umbriel linux-cachyos linux-cachyos-headers paru noctalia noctalia-greeter kitty zsh luciole-git xdg-terminal-exec 7zip steam discord \
-                   spotify helium-browser-bin protonplus claude-desktop lact \
-                   mangohud lib32-mangohud goverlay faugus-launcher vm-curator-bin swtpm edk2-ovmf \
-                   qbittorrent zed ddcutil quickshell; do
+          for p in umbriel xdg-desktop-portal-umbriel linux-cachyos linux-cachyos-headers paru noctalia noctalia-greeter kitty zsh luciole-git xdg-terminal-exec 7zip \
+                   helium-browser-bin vulkan-radeon lib32-vulkan-radeon ddcutil quickshell; do
             pacman -Q "$p"
           done
 

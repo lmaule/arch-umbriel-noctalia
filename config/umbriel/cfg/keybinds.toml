@@ -20,7 +20,7 @@
 "Mod+Return" = { action = "spawn kitty", repeat = false }
 "Mod+B" = { action = "spawn helium-browser", repeat = false }
 "Mod+E" = { action = "spawn luciole", repeat = false }
-"Mod+Shift+E" = { action = "spawn zeditor", repeat = false }      # Zed (Arch names it zeditor)
+"Mod+Shift+E" = { action = "spawn zeditor", repeat = false }      # Zed, if installed (Arch names it zeditor)
 
 # ─── Noctalia ───
 "Mod" = "spawn noctalia msg panel-toggle launcher"                 # tap Super on its own
