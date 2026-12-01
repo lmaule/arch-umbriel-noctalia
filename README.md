@@ -81,7 +81,7 @@ After rebooting, choose the **Umbriel** session at the Noctalia login screen.
 | Fonts | `noto-fonts`, `noto-fonts-cjk`, `noto-fonts-emoji`, `ttf-jetbrains-mono-nerd`, Nerd Font symbols |
 | Files | Luciole¹, `xdg-user-dirs`, `gvfs` (phones, SMB, NFS, network discovery, iPhone, cameras), `avahi`, `nss-mdns`, thumbnail/archive helpers (`ffmpeg`, `ffmpegthumbnailer`, `poppler`, `7zip`), `xdg-terminal-exec` |
 | Passwords | `gnome-keyring`, `libsecret`, `seahorse` |
-| Theming | `adw-gtk-theme`, `nwg-look`, `qt5ct`, `qt6ct`, `capitaine-cursors`, `dconf` |
+| Theming | `adw-gtk-theme`, `nwg-look`, `qt6ct`, `capitaine-cursors`, `dconf` |
 
 With CachyOS (the default), the CachyOS repos (`[cachyos]` plus the `v3`, `v4` or `znver4` set that suits your CPU) are
 added above Arch's, a full update swaps in their optimised builds (including Mesa and pacman), and `linux-cachyos` +
@@ -102,7 +102,7 @@ To save time, AUR packages are built without debug info, link-time optimisation 
 - **Monitor brightness:** Noctalia's brightness keys and slider also work on external monitors that support DDC/CI (via `ddcutil`).
 
 **Look and feel**
-- GTK apps use `adw-gtk3`, Qt apps use qt5ct/qt6ct, with the capitaine cursor theme.
+- GTK apps use `adw-gtk3`, Qt apps use qt6ct, with the capitaine cursor theme.
 - Noctalia's templates colour GTK, Qt, kitty and Luciole (and btop, if you install it) to match your theme (and your wallpaper, if you theme from it).
 - kitty uses JetBrains Mono Nerd Font. zsh becomes your login shell, with the Starship *Pastel Powerline* prompt and fastfetch.
 

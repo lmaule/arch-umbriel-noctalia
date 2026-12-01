@@ -445,7 +445,7 @@ PKGS_FILES=(xdg-user-dirs xdg-utils
 #   gvfs-gphoto2: cameras (PTP)              ffmpegthumbnailer: video thumbnails
 PKGS_FILES_OPTIONAL=(gvfs-wsdd gvfs-afc gvfs-gphoto2 ffmpegthumbnailer)
 PKGS_KEYRING=(gnome-keyring libsecret seahorse)
-PKGS_THEMING=(adw-gtk-theme nwg-look qt5ct qt6ct capitaine-cursors dconf)
+PKGS_THEMING=(adw-gtk-theme nwg-look qt6ct capitaine-cursors dconf)
 
 # AMD driver packages -> AMD_PKGS (needs multilib already decided).
 amd_packages() {
@@ -819,32 +819,31 @@ step_noctalia() {
   install_pkg "$SHELL_PKG"
 }
 
-# GTK & Qt theming (adw-gtk3 + qt5ct/qt6ct, coloured by Noctalia).
-# Follows Noctalia's GTK/Qt guide: adw-gtk3 for GTK apps, qt5ct/qt6ct for Qt
-# apps. Noctalia's gtk3/gtk4/qt colour templates are switched on in
+# GTK & Qt theming (adw-gtk3 + qt6ct, coloured by Noctalia).
+# Follows Noctalia's GTK/Qt guide: adw-gtk3 for GTK apps, qt6ct for Qt apps
+# (Qt 6; nothing installed here uses Qt 5, so qt5ct is left out).
+# Noctalia's gtk3/gtk4/qt colour templates are switched on in
 # config/noctalia/config.toml, and QT_QPA_PLATFORMTHEME in config/umbriel/cfg/environment.toml.
 step_theming() {
-  local v qtct_cfg
+  local qtct_cfg
   info "Installing GTK/Qt theming tools and cursor theme"
   sudo pacman -S --needed --noconfirm "${PKGS_THEMING[@]}"
 
-  # Point qt5ct/qt6ct at the colour files Noctalia's Qt template writes.
-  # Skipped for any of the two you've already configured.
-  for v in qt5ct qt6ct; do
-    qtct_cfg="${XDG_CONFIG_HOME:-$HOME/.config}/$v/$v.conf"
-    if [[ ! -f $qtct_cfg ]]; then
-      info "Configuring $v to use Noctalia's colours ($qtct_cfg)"
-      mkdir -p "$(dirname "$qtct_cfg")/colors"
-      cat > "$qtct_cfg" <<EOF
+  # Point qt6ct at the colour file Noctalia's Qt template writes (skipped if
+  # you've already configured qt6ct).
+  qtct_cfg="${XDG_CONFIG_HOME:-$HOME/.config}/qt6ct/qt6ct.conf"
+  if [[ ! -f $qtct_cfg ]]; then
+    info "Configuring qt6ct to use Noctalia's colours ($qtct_cfg)"
+    mkdir -p "$(dirname "$qtct_cfg")/colors"
+    cat > "$qtct_cfg" <<EOF
 [Appearance]
-color_scheme_path=${XDG_CONFIG_HOME:-$HOME/.config}/$v/colors/noctalia.conf
+color_scheme_path=${XDG_CONFIG_HOME:-$HOME/.config}/qt6ct/colors/noctalia.conf
 custom_palette=true
 style=Fusion
 icon_theme=Adwaita
 standard_dialogs=default
 EOF
-    fi
-  done
+  fi
 
   # System-wide GTK defaults (dark adw-gtk3, capitaine cursors) via dconf, as in
   # CachyOS. Your own settings (e.g. from nwg-look) still take priority.
