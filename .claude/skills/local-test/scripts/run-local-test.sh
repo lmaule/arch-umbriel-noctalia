@@ -46,7 +46,8 @@ printf 'timeout 3\n#console-mode keep\n' > "$work/root/boot/loader/loader.conf"
 printf '# Created by: archinstall\ntitle   Arch Linux (linux)\nlinux   /vmlinuz-linux\ninitrd  /amd-ucode.img\ninitrd  /initramfs-linux.img\noptions root=PARTUUID=0000-test rw rootfstype=ext4\n' > "$work/root/boot/loader/entries/2025-01-01_00-00-00_linux.conf"
 sed 's/initramfs-linux.img/initramfs-linux-fallback.img/; s/(linux)/(linux-fallback)/' "$work/root/boot/loader/entries/2025-01-01_00-00-00_linux.conf" > "$work/root/boot/loader/entries/2025-01-01_00-00-00_linux-fallback.conf"
 touch "$work/root/boot/vmlinuz-linux" "$work/root/boot/vmlinuz-linux-cachyos"
-sed -i "s#^PACMAN_CONF=/etc/pacman.conf#PACMAN_CONF=$work/root/etc/pacman.conf#" "$work/repo/install-umbrinoc.sh"
+sed -i -e "s#^PACMAN_CONF=/etc/pacman.conf#PACMAN_CONF=$work/root/etc/pacman.conf#" \
+       -e "s#^BOOT_DIR=/boot#BOOT_DIR=$work/root/boot#" "$work/repo/install-umbrinoc.sh"
 
 cat > "$work/run.sh" <<EOF
 #!/bin/bash

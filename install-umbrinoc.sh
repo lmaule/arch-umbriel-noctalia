@@ -208,6 +208,7 @@ install_one_of() {
 }
 
 PACMAN_CONF=/etc/pacman.conf
+BOOT_DIR=/boot
 multilib_enabled() { grep -qsE '^\s*\[multilib\]' "$PACMAN_CONF"; }
 
 # Enable the [multilib] repo (32-bit libraries for Steam/Proton/Wine), if you
@@ -238,6 +239,16 @@ ensure_multilib() {
 CACHY_MIRROR=https://mirror.cachyos.org
 CACHY_KEY=F3B607488DB35A47
 cachyos_enabled() { grep -qsE '^\s*\[cachyos\]' "$PACMAN_CONF"; }
+
+# CachyOS's pacman runs install hooks (initramfs, system users, ...) with the
+# network cut off, and refuses to run them if it can't. Containers often
+# can't; then use pacman's own override, or the kernel never reaches /boot.
+cachyos_sandbox_check() {
+  if ! sudo unshare --net true &>/dev/null && ! grep -qE '^\s*DisableSandboxNetwork' "$PACMAN_CONF"; then
+    info "This system can't cut pacman's hooks off from the network (a container?) — setting DisableSandboxNetwork"
+    sudo sed -i '/^\[options\]/a DisableSandboxNetwork' "$PACMAN_CONF"
+  fi
+}
 
 # CPU level, as glibc reports it ("x86-64-v3 (supported, searched)").
 cpu_supports() {
@@ -466,6 +477,7 @@ step_cachyos() {
   local -a pkgs=()
   if cachyos_enabled; then
     info "The CachyOS repos are already in $PACMAN_CONF"
+    cachyos_sandbox_check
   else
     level=$(cachyos_level)
     info "Adding the CachyOS repos ($level builds for this CPU)"
@@ -490,6 +502,7 @@ step_cachyos() {
       < <(grep -oE '\$\{mirror_url\}/[^" ]+\.pkg\.tar\.zst' "$d/cachyos-repo.sh" | sed 's#^${mirror_url}/##')
     [[ -n $mirror_url && ${#pkgs[@]} -ge 3 ]] || { echo "Couldn't read the package list from CachyOS's cachyos-repo.sh"; exit 1; }
     sudo pacman -U --needed --noconfirm "${pkgs[@]}"
+    cachyos_sandbox_check
 
     # Their awk script puts the repos above Arch's in pacman.conf.
     case $level in
@@ -510,6 +523,9 @@ step_cachyos() {
 
   info "Installing the CachyOS kernel (linux-cachyos); your Arch kernel stays as a fallback"
   sudo pacman -S --needed --noconfirm linux-cachyos linux-cachyos-headers
+  if [[ ! -f $BOOT_DIR/vmlinuz-linux-cachyos ]]; then
+    warn "The CachyOS kernel isn't in $BOOT_DIR (its install hook didn't run?). Run 'sudo pacman -S linux-cachyos' and check the output before rebooting."
+  fi
   cachyos_bootloader
 }
 
