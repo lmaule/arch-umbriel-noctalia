@@ -209,6 +209,7 @@ install_one_of() {
 
 PACMAN_CONF=/etc/pacman.conf
 BOOT_DIR=/boot
+MKINITCPIO_D=/etc/mkinitcpio.d
 multilib_enabled() { grep -qsE '^\s*\[multilib\]' "$PACMAN_CONF"; }
 
 # Enable the [multilib] repo (32-bit libraries for Steam/Proton/Wine), if you
@@ -276,48 +277,97 @@ cachyos_entry_from() {
          -e 's#(/initramfs-)linux(-fallback)?\.img#\1linux-cachyos\2.img#'
 }
 
-# systemd-boot: add linux-cachyos.conf next to your Arch entry and make it the
-# default (loader.conf is backed up first). The Arch entry stays as a fallback.
-sdboot_add_cachyos() {
-  local boot esp dir new src f tmp
-  boot=$(sudo bootctl --print-boot-path)   # where entries and kernels live
-  esp=$(sudo bootctl --print-esp-path)     # where loader.conf lives
-  dir="$boot/loader/entries"
-  new="$dir/linux-cachyos.conf"
+# Arch's mkinitcpio preset, rewritten for linux-cachyos (stdin -> stdout):
+# same build settings, only the kernel, initramfs and UKI file names change.
+cachyos_preset_from() {
+  sed -E -e 's#vmlinuz-linux([" ]|$)#vmlinuz-linux-cachyos\1#g' \
+         -e 's#arch-linux(-fallback)?\.efi#arch-linux-cachyos\1.efi#g' \
+         -e 's#initramfs-linux(-fallback)?\.img#initramfs-linux-cachyos\1.img#g'
+}
+
+# Unified kernel images (archinstall's UKI option): the Arch kernel boots from
+# EFI/Linux/arch-linux.efi, built by mkinitcpio from linux.preset, and
+# systemd-boot finds it on its own. Build linux-cachyos the same way. Prints
+# the new image's boot-entry id (its file name); returns 1 if it can't.
+sdboot_uki_cachyos() {
+  local arch="$MKINITCPIO_D/linux.preset" cachy="$MKINITCPIO_D/linux-cachyos.preset"
+  local uki arch_uki tmp
+  arch_uki=$(sed -nE 's/^\s*default_uki="?([^"]+)"?.*/\1/p' "$arch" | head -1)
+  uki=$(sed -nE 's/^\s*default_uki="?([^"]+)"?.*/\1/p' "$cachy" 2>/dev/null | head -1)
+  if [[ -z $uki || $uki == "$arch_uki" ]]; then
+    info "Your Arch kernel boots as a unified kernel image; building one for linux-cachyos the same way" >&2
+    tmp=$(mktemp)
+    cachyos_preset_from < "$arch" > "$tmp"
+    uki=$(sed -nE 's/^\s*default_uki="?([^"]+)"?.*/\1/p' "$tmp" | head -1)
+    if [[ -z $uki || $uki == "$arch_uki" || $uki != *cachyos* ]]; then
+      rm -f "$tmp"
+      warn "Couldn't work out a separate image name for linux-cachyos from $arch (default_uki=$arch_uki) — no boot entry made." >&2
+      return 1
+    fi
+    if [[ -f $cachy ]]; then sudo cp "$cachy" "$cachy.bak.$(date +%s)"; fi
+    sudo install -m 644 "$tmp" "$cachy"
+    rm -f "$tmp"
+    sed 's/^/   /' "$cachy" >&2
+    sudo mkinitcpio -p linux-cachyos >&2
+  fi
+  if ! sudo test -f "$uki"; then
+    warn "mkinitcpio didn't create $uki — no boot entry for linux-cachyos. Check 'sudo mkinitcpio -p linux-cachyos'." >&2
+    return 1
+  fi
+  basename "$uki"
+}
+
+# Classic entries: copy your Arch entry to linux-cachyos.conf. Prints the id.
+sdboot_conf_cachyos() {
+  local boot=$1 dir="$1/loader/entries" new="$1/loader/entries/linux-cachyos.conf" src="" f tmp
   if sudo test -f "$new"; then
-    info "systemd-boot entry already there: $new"
+    info "systemd-boot entry already there: $new" >&2
   else
-    src=""
     while IFS= read -r f; do
       if sudo grep -qE '^\s*linux\s+/(.*/)?vmlinuz-linux\s*$' "$f" \
          && ! sudo grep -q 'initramfs-linux-fallback' "$f"; then src=$f; break; fi
     done < <(sudo find "$dir" -maxdepth 1 -name '*.conf' 2>/dev/null | sort)
     if [[ -z $src ]]; then
-      warn "No systemd-boot entry for the Arch kernel found in $dir, so none was made for linux-cachyos. Add $new with 'linux /vmlinuz-linux-cachyos' and 'initrd /initramfs-linux-cachyos.img' (see README)."
-      return 0
+      warn "No systemd-boot entry or unified kernel image for the Arch kernel found, so none was made for linux-cachyos. Add $new with 'linux /vmlinuz-linux-cachyos' and 'initrd /initramfs-linux-cachyos.img' (see README)." >&2
+      return 1
     fi
-    info "Adding a systemd-boot entry for linux-cachyos (copied from $(basename "$src"))"
+    info "Adding a systemd-boot entry for linux-cachyos (copied from $(basename "$src"))" >&2
     tmp=$(mktemp)
     sudo cat "$src" | cachyos_entry_from > "$tmp"
-    grep -q 'vmlinuz-linux-cachyos' "$tmp" || { warn "Couldn't adapt $src for linux-cachyos — no entry made."; rm -f "$tmp"; return 0; }
-    cat "$tmp"
+    grep -q 'vmlinuz-linux-cachyos' "$tmp" || { warn "Couldn't adapt $src for linux-cachyos — no entry made." >&2; rm -f "$tmp"; return 1; }
+    sed 's/^/   /' "$tmp" >&2
     sudo install -m 644 "$tmp" "$new"
     rm -f "$tmp"
   fi
   if ! sudo test -f "$boot/vmlinuz-linux-cachyos"; then
-    warn "vmlinuz-linux-cachyos isn't in $boot, where your boot entries are. If kernels live elsewhere on your system, copy it there (or fix the entry) before rebooting."
+    warn "vmlinuz-linux-cachyos isn't in $boot, where your boot entries are. If kernels live elsewhere on your system, copy it there (or fix the entry) before rebooting." >&2
+  fi
+  echo linux-cachyos.conf
+}
+
+# systemd-boot: add a linux-cachyos entry the way your Arch kernel boots (a
+# unified kernel image, or an entry file), then make it the default in
+# loader.conf (backed up first). The Arch entry stays as a fallback.
+sdboot_add_cachyos() {
+  local boot esp id f
+  boot=$(sudo bootctl --print-boot-path)   # where entries and kernels live
+  esp=$(sudo bootctl --print-esp-path)     # where loader.conf lives
+  if grep -qsE '^\s*default_uki=' "$MKINITCPIO_D/linux.preset"; then
+    id=$(sdboot_uki_cachyos) || return 0
+  else
+    id=$(sdboot_conf_cachyos "$boot") || return 0
   fi
 
   f="$esp/loader/loader.conf"
-  if sudo grep -qE '^\s*default\s+linux-cachyos\.conf\s*$' "$f" 2>/dev/null; then
-    info "linux-cachyos is already the default boot entry"
+  if sudo grep -qE "^\s*default\s+${id//./\\.}\s*$" "$f" 2>/dev/null; then
+    info "linux-cachyos ($id) is already the default boot entry"
   else
-    info "Making linux-cachyos the default boot entry"
+    info "Making linux-cachyos ($id) the default boot entry"
     if sudo test -f "$f"; then sudo cp "$f" "$f.bak.$(date +%s)"; fi
     if sudo grep -qE '^\s*default\s' "$f" 2>/dev/null; then
-      sudo sed -i -E 's/^\s*default\s.*/default linux-cachyos.conf/' "$f"
+      sudo sed -i -E "s/^\s*default\s.*/default $id/" "$f"
     else
-      echo 'default linux-cachyos.conf' | sudo tee -a "$f" >/dev/null
+      echo "default $id" | sudo tee -a "$f" >/dev/null
     fi
   fi
   # A default picked in the boot menu (the "d" key) is stored in an EFI
@@ -329,7 +379,7 @@ sdboot_add_cachyos() {
 cachyos_bootloader() {
   if command -v bootctl >/dev/null && sudo bootctl is-installed &>/dev/null; then
     sdboot_add_cachyos
-  elif [[ -f /boot/grub/grub.cfg ]] && command -v grub-mkconfig >/dev/null; then
+  elif command -v grub-mkconfig >/dev/null && sudo test -f /boot/grub/grub.cfg; then
     info "Updating GRUB's menu"
     sudo grub-mkconfig -o /boot/grub/grub.cfg
     warn "GRUB: linux-cachyos is in the boot menu (under Advanced options); GRUB's default may still be the Arch kernel."
@@ -520,7 +570,8 @@ step_cachyos() {
 
   info "Installing the CachyOS kernel (linux-cachyos); your Arch kernel stays as a fallback"
   sudo pacman -S --needed --noconfirm linux-cachyos linux-cachyos-headers
-  if [[ ! -f $BOOT_DIR/vmlinuz-linux-cachyos ]]; then
+  # sudo: /boot is often readable by root only.
+  if ! sudo test -f "$BOOT_DIR/vmlinuz-linux-cachyos"; then
     warn "The CachyOS kernel isn't in $BOOT_DIR (its install hook didn't run?). Run 'sudo pacman -S linux-cachyos' and check the output before rebooting."
   fi
   cachyos_bootloader

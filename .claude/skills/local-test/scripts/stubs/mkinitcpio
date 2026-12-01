@@ -1,0 +1,10 @@
+#!/bin/bash
+# Stand-in mkinitcpio: "-p NAME" creates the files its preset (in the fake
+# root's etc/mkinitcpio.d) names as default_uki / default_image.
+echo "mkinitcpio $*"
+[[ $1 == -p && -n ${2:-} ]] || exit 0
+preset=${STUB_ROOT:?}/root/etc/mkinitcpio.d/$2.preset
+[[ -f $preset ]] || { echo "==> ERROR: Failed to load preset: '$preset'"; exit 1; }
+for f in $(sed -nE 's/^\s*default_(uki|image)="?([^"]+)"?.*/\2/p' "$preset"); do
+  mkdir -p "$(dirname "$f")"; echo "==> Creating $f"; touch "$f"
+done

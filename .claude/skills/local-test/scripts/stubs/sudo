@@ -33,7 +33,7 @@ case ${1:-} in
     [[ $1 == test || $1 == grep ]] && exit 1
     echo "[would run as root] $*" ;;
   pacman) shift; exec pacman "$@" ;;
-  pacman-key|bootctl) exec "$@" ;;
+  pacman-key|bootctl|mkinitcpio) exec "$@" ;;
   awk) shift; exec awk "$@" ;;
   true) exit 0 ;;
   *) echo "[would run as root] $*"; sleep 0.05 ;;

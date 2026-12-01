@@ -256,16 +256,22 @@ copy your changes back.
 
 The installer finds your bootloader and adds the CachyOS kernel to it:
 
-- **systemd-boot:** your Arch entry is copied to `loader/entries/linux-cachyos.conf` (same root, microcode and kernel
-  options; only `vmlinuz-linux-cachyos` / `initramfs-linux-cachyos.img` change), and `loader.conf` gets
-  `default linux-cachyos.conf` (the old one is kept as `loader.conf.bak.<timestamp>`).
+- **systemd-boot, unified kernel images** (archinstall's UKI option, `EFI/Linux/arch-linux.efi`): your Arch
+  kernel's mkinitcpio preset is copied to `/etc/mkinitcpio.d/linux-cachyos.preset` with the names changed, which
+  builds `EFI/Linux/arch-linux-cachyos.efi` with the same kernel options (`/etc/kernel/cmdline`). Kernel updates
+  rebuild it automatically. `loader.conf` gets `default arch-linux-cachyos.efi`.
+- **systemd-boot, entry files:** your Arch entry is copied to `loader/entries/linux-cachyos.conf` (same root,
+  microcode and kernel options; only `vmlinuz-linux-cachyos` / `initramfs-linux-cachyos.img` change), and
+  `loader.conf` gets `default linux-cachyos.conf`.
+- Changed files are backed up first (`loader.conf.bak.<timestamp>`, `linux-cachyos.preset.bak.<timestamp>`).
 - **GRUB:** `grub-mkconfig` adds it to the menu. **Limine:** CachyOS's `limine-mkinitcpio-hook` adds it.
 
 Your Arch kernel stays installed and in the boot menu. If the CachyOS kernel doesn't boot, pick **Arch Linux (linux)**
 in the boot menu.
 
 **Going back to plain Arch:** make Arch the default again (`default` line in `/boot/loader/loader.conf`), remove the
-kernel with `sudo pacman -Rns linux-cachyos linux-cachyos-headers` and delete `loader/entries/linux-cachyos.conf`.
+kernel with `sudo pacman -Rns linux-cachyos linux-cachyos-headers`, and delete `loader/entries/linux-cachyos.conf` or
+`EFI/Linux/arch-linux-cachyos.efi`.
 To remove the repos too, use CachyOS's own script, which swaps the packages back to Arch's builds:
 
 ```bash
@@ -294,7 +300,7 @@ On every push, and every Monday, a [GitHub test](.github/workflows/install-test.
 Linux container with real packages, validates the Umbriel config with Umbriel, and checks the installed files and packages.
 A container can't boot or test the login screen and GPU, so the first install on real hardware is the final check.
 It runs with the CachyOS repos and kernel; there's no bootloader in a container, so the boot entry is tested locally
-(`local-test` skill, with a fake systemd-boot `/boot`).
+(`local-test` skill, with a fake systemd-boot `/boot`, in both the entry-file and unified-kernel-image layouts).
 
 ## Development
 

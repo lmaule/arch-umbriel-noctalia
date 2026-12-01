@@ -23,7 +23,10 @@ It also prints the fake root's state: repos in its `pacman.conf`, the
 systemd-boot entries in its `/boot`, and `loader.conf`'s default — so the
 CachyOS step (repos above Arch's, `linux-cachyos.conf` copied from the
 archinstall-style Arch entry, made the default) is checked end to end.
-`--no-cachyos` should leave all three unchanged.
+`--no-cachyos` should leave all three unchanged. `STUB_UKI=1` switches the fake
+`/boot` to archinstall's unified-kernel-image layout (no entry files; a
+`linux.preset` with `default_uki`): expect `arch-linux-cachyos.efi` and that as
+the default. Always test both layouts after touching the boot code.
 The work folder is kept: inspect `root/` (fake `etc/pacman.conf` and `boot/`;
 the installer copy points `PACMAN_CONF` there and the stub `bootctl` reports
 `root/boot`; stub `sudo` really runs file commands only inside the work folder),
