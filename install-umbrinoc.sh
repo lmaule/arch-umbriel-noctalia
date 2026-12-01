@@ -7,6 +7,7 @@
 #   --no-blur     leave out the blur settings (cfg/blur.toml)
 #   --amd-gpu     force-install AMD GPU drivers (default: auto-detect an AMD card)
 #   --no-amd-gpu  skip AMD GPU drivers
+#   --no-cachyos  don't add the CachyOS repos and kernel
 #   --yes         don't ask questions (answer yes to everything, never reboot)
 #   --verbose     show the full output instead of the progress screen
 #
@@ -22,6 +23,7 @@ USE_GIT=0
 WITH_GREETER=1
 WITH_BLUR=1
 AMD_GPU=auto
+WITH_CACHYOS=1
 ASSUME_YES=0
 VERBOSE=0
 for arg in "$@"; do
@@ -31,9 +33,10 @@ for arg in "$@"; do
     --no-blur) WITH_BLUR=0 ;;
     --amd-gpu) AMD_GPU=yes ;;
     --no-amd-gpu) AMD_GPU=no ;;
+    --no-cachyos) WITH_CACHYOS=0 ;;
     --yes|-y) ASSUME_YES=1 ;;
     --verbose|-v) VERBOSE=1 ;;
-    -h|--help) sed -n '2,15p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,16p' "$0"; exit 0 ;;
     *) echo "Unknown option: $arg" >&2; exit 1 ;;
   esac
 done
@@ -147,6 +150,11 @@ ensure_aur_helper() {
   for h in paru yay; do
     if command -v "$h" >/dev/null; then AUR_HELPER=$h; return 0; fi
   done
+  if pacman -Si paru &>/dev/null; then
+    info "No AUR helper found — installing paru from the repos"
+    sudo pacman -S --needed --noconfirm paru
+    AUR_HELPER=paru; return 0
+  fi
   info "No AUR helper found — installing paru-bin"
   tmp=$(mktemp -d)
   git clone --depth 1 https://aur.archlinux.org/paru-bin.git "$tmp/paru-bin"
@@ -199,7 +207,8 @@ install_one_of() {
   return 1
 }
 
-multilib_enabled() { grep -qsE '^\s*\[multilib\]' /etc/pacman.conf; }
+PACMAN_CONF=/etc/pacman.conf
+multilib_enabled() { grep -qsE '^\s*\[multilib\]' "$PACMAN_CONF"; }
 
 # Enable the [multilib] repo (32-bit libraries for Steam/Proton/Wine), if you
 # said yes to it at the start.
@@ -208,17 +217,121 @@ ensure_multilib() {
   multilib_enabled && return 0
   if [[ $WANT_MULTILIB -eq 1 ]]; then
     info "Enabling the [multilib] repo"
-    sudo cp /etc/pacman.conf "/etc/pacman.conf.bak.$(date +%s)"
-    if grep -qE '^#\s*\[multilib\]' /etc/pacman.conf; then
+    sudo cp "$PACMAN_CONF" "$PACMAN_CONF.bak.$(date +%s)"
+    if grep -qE '^#\s*\[multilib\]' "$PACMAN_CONF"; then
       # Normal Arch: uncomment the existing block.
-      sudo sed -i '/^#\s*\[multilib\]/,/^#\s*Include/ s/^#\s*//' /etc/pacman.conf
+      sudo sed -i '/^#\s*\[multilib\]/,/^#\s*Include/ s/^#\s*//' "$PACMAN_CONF"
     else
       # Some setups (e.g. minimal/container pacman.conf) have no block at all.
-      printf '\n[multilib]\nInclude = /etc/pacman.d/mirrorlist\n' | sudo tee -a /etc/pacman.conf >/dev/null
+      printf '\n[multilib]\nInclude = /etc/pacman.d/mirrorlist\n' | sudo tee -a "$PACMAN_CONF" >/dev/null
     fi
     sudo pacman -Sy
   fi
   multilib_enabled
+}
+
+# ── CachyOS ─────────────────────────────────────────────────────────────────
+# CachyOS's repos hold x86-64-v3/v4/Zen 4 builds of most Arch packages, their
+# kernel, and ready-built AUR favourites (Umbriel, Helium, paru, ...). Their
+# own cachyos-repo.sh asks questions, so the steps it takes are done here
+# without prompts, using the files from their setup archive.
+CACHY_MIRROR=https://mirror.cachyos.org
+CACHY_KEY=F3B607488DB35A47
+cachyos_enabled() { grep -qsE '^\s*\[cachyos\]' "$PACMAN_CONF"; }
+
+# CPU level, as glibc reports it ("x86-64-v3 (supported, searched)").
+cpu_supports() {
+  local ld
+  for ld in /lib/ld-linux-x86-64.so.2 /lib64/ld-linux-x86-64.so.2 /usr/lib/ld-linux-x86-64.so.2; do
+    [[ -x $ld ]] && { "$ld" --help 2>/dev/null | grep -q "$1 (supported, searched)"; return; }
+  done
+  return 1
+}
+
+# Which CachyOS repo set suits this CPU: znver4 (Zen 4/5), v4 or v3.
+cachyos_level() {
+  if gcc -march=native -Q --help=target 2>/dev/null | grep -E '^\s*-march=' | grep -qE 'znver[45]'; then echo znver4
+  elif cpu_supports x86-64-v4; then echo v4
+  else echo v3; fi
+}
+
+# A systemd-boot entry for linux-cachyos, made from your Arch entry (stdin):
+# same root, microcode and kernel options; only the kernel files change.
+cachyos_entry_from() {
+  echo "# Added by the UMBRINOC installer (copied from your Arch entry)"
+  sed -E -e '/^\s*#/d' \
+         -e 's#^(\s*title\s+).*#\1Arch Linux (linux-cachyos)#' \
+         -e 's#(/vmlinuz-)linux\s*$#\1linux-cachyos#' \
+         -e 's#(/initramfs-)linux(-fallback)?\.img#\1linux-cachyos\2.img#'
+}
+
+# systemd-boot: add linux-cachyos.conf next to your Arch entry and make it the
+# default (loader.conf is backed up first). The Arch entry stays as a fallback.
+sdboot_add_cachyos() {
+  local boot esp dir new src f tmp
+  boot=$(sudo bootctl --print-boot-path)   # where entries and kernels live
+  esp=$(sudo bootctl --print-esp-path)     # where loader.conf lives
+  dir="$boot/loader/entries"
+  new="$dir/linux-cachyos.conf"
+  if sudo test -f "$new"; then
+    info "systemd-boot entry already there: $new"
+  else
+    src=""
+    while IFS= read -r f; do
+      if sudo grep -qE '^\s*linux\s+/(.*/)?vmlinuz-linux\s*$' "$f" \
+         && ! sudo grep -q 'initramfs-linux-fallback' "$f"; then src=$f; break; fi
+    done < <(sudo find "$dir" -maxdepth 1 -name '*.conf' 2>/dev/null | sort)
+    if [[ -z $src ]]; then
+      warn "No systemd-boot entry for the Arch kernel found in $dir, so none was made for linux-cachyos. Add $new with 'linux /vmlinuz-linux-cachyos' and 'initrd /initramfs-linux-cachyos.img' (see README)."
+      return 0
+    fi
+    info "Adding a systemd-boot entry for linux-cachyos (copied from $(basename "$src"))"
+    tmp=$(mktemp)
+    sudo cat "$src" | cachyos_entry_from > "$tmp"
+    grep -q 'vmlinuz-linux-cachyos' "$tmp" || { warn "Couldn't adapt $src for linux-cachyos — no entry made."; rm -f "$tmp"; return 0; }
+    cat "$tmp"
+    sudo install -m 644 "$tmp" "$new"
+    rm -f "$tmp"
+  fi
+  if ! sudo test -f "$boot/vmlinuz-linux-cachyos"; then
+    warn "vmlinuz-linux-cachyos isn't in $boot, where your boot entries are. If kernels live elsewhere on your system, copy it there (or fix the entry) before rebooting."
+  fi
+
+  f="$esp/loader/loader.conf"
+  if sudo grep -qE '^\s*default\s+linux-cachyos\.conf\s*$' "$f" 2>/dev/null; then
+    info "linux-cachyos is already the default boot entry"
+  else
+    info "Making linux-cachyos the default boot entry"
+    if sudo test -f "$f"; then sudo cp "$f" "$f.bak.$(date +%s)"; fi
+    if sudo grep -qE '^\s*default\s' "$f" 2>/dev/null; then
+      sudo sed -i -E 's/^\s*default\s.*/default linux-cachyos.conf/' "$f"
+    else
+      echo 'default linux-cachyos.conf' | sudo tee -a "$f" >/dev/null
+    fi
+  fi
+  # A default picked in the boot menu (the "d" key) is stored in an EFI
+  # variable and beats loader.conf; clear it so the line above counts.
+  if [[ -d /sys/firmware/efi/efivars ]]; then sudo bootctl set-default "" &>/dev/null || true; fi
+}
+
+# Add boot entries for the new kernel with whichever bootloader you use.
+cachyos_bootloader() {
+  if command -v bootctl >/dev/null && sudo bootctl is-installed &>/dev/null; then
+    sdboot_add_cachyos
+  elif [[ -f /boot/grub/grub.cfg ]] && command -v grub-mkconfig >/dev/null; then
+    info "Updating GRUB's menu"
+    sudo grub-mkconfig -o /boot/grub/grub.cfg
+    warn "GRUB: linux-cachyos is in the boot menu (under Advanced options); GRUB's default may still be the Arch kernel."
+  elif pacman -Qq limine &>/dev/null; then
+    info "Limine: adding boot entries with limine-mkinitcpio-hook"
+    if sudo pacman -S --needed --noconfirm limine-mkinitcpio-hook && command -v limine-update >/dev/null; then
+      sudo limine-update || warn "limine-update failed — check your Limine entries before rebooting."
+    else
+      warn "Couldn't set up limine-mkinitcpio-hook — add a Limine entry for linux-cachyos yourself."
+    fi
+  else
+    warn "No systemd-boot, GRUB or Limine found — add a boot entry for linux-cachyos (/boot/vmlinuz-linux-cachyos, /boot/initramfs-linux-cachyos.img) yourself."
+  fi
 }
 
 # AMD/ATI graphics = PCI vendor 0x1002 with a display class (0x03xxxx). Read
@@ -346,6 +459,54 @@ step_update() {
   sudo pacman -Syu --needed --noconfirm base-devel git
 }
 
+# CachyOS repos (optimised builds for your CPU) and the CachyOS kernel. Runs
+# before the big package install, so everything after uses CachyOS's builds.
+step_cachyos() {
+  local tmp d level awkf mirror_url url
+  local -a pkgs=()
+  if cachyos_enabled; then
+    info "The CachyOS repos are already in $PACMAN_CONF"
+  else
+    level=$(cachyos_level)
+    info "Adding the CachyOS repos ($level builds for this CPU)"
+    tmp=$(mktemp -d)
+    curl -fsSL --retry 3 -o "$tmp/cachyos-repo.tar.xz" "$CACHY_MIRROR/cachyos-repo.tar.xz"
+    tar -xf "$tmp/cachyos-repo.tar.xz" -C "$tmp"
+    d="$tmp/cachyos-repo"
+
+    # Their signing key, then the keyring, mirror lists and CachyOS's pacman
+    # (it understands "Architecture = auto") — the exact files their script names.
+    sudo pacman-key --recv-keys "$CACHY_KEY" --keyserver keyserver.ubuntu.com \
+      || sudo pacman-key --recv-keys "$CACHY_KEY" --keyserver hkps://keyserver.ubuntu.com:443
+    sudo pacman-key --lsign-key "$CACHY_KEY"
+    mirror_url=$(sed -nE 's/.*local mirror_url="([^"]+)".*/\1/p' "$d/cachyos-repo.sh" | head -1)
+    while IFS= read -r url; do pkgs+=("$mirror_url/$url"); done \
+      < <(grep -oE '\$\{mirror_url\}/[^" ]+\.pkg\.tar\.zst' "$d/cachyos-repo.sh" | sed 's#^${mirror_url}/##')
+    [[ -n $mirror_url && ${#pkgs[@]} -ge 3 ]] || { echo "Couldn't read the package list from CachyOS's cachyos-repo.sh"; exit 1; }
+    sudo pacman -U --needed --noconfirm "${pkgs[@]}"
+
+    # Their awk script puts the repos above Arch's in pacman.conf.
+    case $level in
+      znver4) awkf=install-znver4-repo.awk ;;
+      v4)     awkf=install-v4-repo.awk ;;
+      *)      awkf=install-repo.awk ;;
+    esac
+    awk -f "$d/$awkf" "$PACMAN_CONF" > "$tmp/pacman.conf" || true
+    grep -qE '^\[cachyos\]' "$tmp/pacman.conf" || { echo "CachyOS's $awkf didn't add the repos"; exit 1; }
+    sudo cp "$PACMAN_CONF" "$PACMAN_CONF.bak.$(date +%s)"
+    sudo install -m 644 "$tmp/pacman.conf" "$PACMAN_CONF"
+    rm -rf "$tmp"
+    grep -E '^\[cachyos' "$PACMAN_CONF" | sed 's/^/   /'
+  fi
+
+  info "Switching to CachyOS's builds (full system update)"
+  sudo pacman -Syu --noconfirm
+
+  info "Installing the CachyOS kernel (linux-cachyos); your Arch kernel stays as a fallback"
+  sudo pacman -S --needed --noconfirm linux-cachyos linux-cachyos-headers
+  cachyos_bootloader
+}
+
 # Every official-repo package in one pacman run. Never fails the install: if
 # this run fails, each later step installs its own packages as before.
 step_packages() {
@@ -371,7 +532,7 @@ step_packages() {
     if pacman -Si "$GREETER_PKG" &>/dev/null; then all+=("$GREETER_PKG"); fi
   fi
 
-  info "Installing ${#all[@]} packages from the Arch repos in one go"
+  info "Installing ${#all[@]} packages from the repos in one go"
   if ! sudo pacman -S --needed --noconfirm "${all[@]}"; then
     info "The one-go install didn't work; each step will install its own packages instead."
   fi
@@ -433,10 +594,16 @@ step_desktop() {
     fi
   done
 
-  # Umbriel is only packaged as umbriel-git (AUR), built from its latest code.
-  # It pulls in its screen-sharing portal and Xwayland (started on demand).
-  info "Installing Umbriel (umbriel-git from the AUR; this build takes a few minutes)"
-  install_pkg umbriel-git
+  # Umbriel: CachyOS ships it ready-built as "umbriel" (a recent snapshot);
+  # otherwise umbriel-git from the AUR, built from its latest code. An existing
+  # umbriel-git is kept. It pulls in its screen-sharing portal and Xwayland.
+  if pacman -Qq umbriel-git &>/dev/null || ! cachyos_enabled || ! pacman -Si umbriel &>/dev/null; then
+    info "Installing Umbriel (umbriel-git from the AUR; this build takes a few minutes)"
+    install_pkg umbriel-git
+  else
+    info "Installing Umbriel (ready-built from the CachyOS repo)"
+    install_pkg umbriel
+  fi
   info "Installing desktop companion packages"
   sudo pacman -S --needed --noconfirm "${PKGS_DESKTOP[@]}"
 
@@ -927,12 +1094,13 @@ EOF
 }
 
 # Step list: function | title shown on screen.
-STEP_FN=(step_update step_packages step_aur step_amd step_desktop step_zsh step_fonts step_files
+STEP_FN=(step_update step_cachyos step_packages step_aur step_amd step_desktop step_zsh step_fonts step_files
          step_helium step_apps step_gaming_vms step_keyring step_noctalia step_theming step_config
          step_greeter)
 STEP_TITLE=(
   "Updating Arch"
-  "Packages from the Arch repos"
+  "CachyOS repos and kernel"
+  "Packages from the repos"
   "AUR helper (paru)"
   "AMD GPU drivers + LACT"
   "Umbriel and desktop tools"
@@ -1146,6 +1314,14 @@ if [[ $AMD_GPU == yes ]]; then
 else
   printf '   %s%s No AMD GPU found, so the AMD driver step will be skipped (use --amd-gpu to force it).%s\n' "$MUT" "$SYM_DOT" "$RST"
 fi
+if [[ $WITH_CACHYOS -eq 1 ]]; then
+  if cachyos_enabled || cpu_supports x86-64-v3; then
+    printf '   %s%s%s CachyOS repos (optimised packages) and the CachyOS kernel\n' "$ACC" "$SYM_DOT" "$RST"
+  else
+    WITH_CACHYOS=0
+    printf '   %s%s This CPU is older than x86-64-v3, which CachyOS needs, so its repos and kernel are skipped.%s\n' "$MUT" "$SYM_DOT" "$RST"
+  fi
+fi
 printf '   %s%s%s kitty, zsh + Starship, fonts, Luciole, GNOME Keyring, GTK/Qt theming\n' "$ACC" "$SYM_DOT" "$RST"
 printf '   %s%s%s Helium, Steam, Discord, Spotify, ProtonPlus, Claude Desktop, qBittorrent, Zed\n' "$ACC" "$SYM_DOT" "$RST"
 printf '   %s%s%s MangoHud, GOverlay, Faugus Launcher, VM Curator\n' "$ACC" "$SYM_DOT" "$RST"
@@ -1154,6 +1330,9 @@ printf '   %s%s%s your Umbriel + Noctalia config (an existing one is backed up f
 confirm "Continue?" || exit 0
 
 # Every other question is asked now, so nothing interrupts the install later.
+if [[ $WITH_CACHYOS -eq 1 ]] && ! cachyos_enabled; then
+  confirm "Add the CachyOS repos and kernel? (faster builds of your packages; boots CachyOS by default, Arch stays as a fallback)" || WITH_CACHYOS=0
+fi
 WANT_MULTILIB=1
 if ! multilib_enabled; then
   confirm "Enable the [multilib] repo? (32-bit libraries, needed by Steam and Proton)" || WANT_MULTILIB=0
@@ -1241,7 +1420,7 @@ if [[ -f $LOG ]]; then mv -f "$LOG" "$LOG.old"; fi
   echo "UMBRINOC installer — $(date)"
   echo "repo: $REPO_DIR ($(git -C "$REPO_DIR" rev-parse --short HEAD 2>/dev/null || echo 'no git'))"
   echo "options: $*"
-  echo "AMD GPU: $AMD_GPU   multilib: $WANT_MULTILIB   greeter: $WITH_GREETER   blur: $WITH_BLUR"
+  echo "AMD GPU: $AMD_GPU   CachyOS: $WITH_CACHYOS   multilib: $WANT_MULTILIB   greeter: $WITH_GREETER   blur: $WITH_BLUR"
   echo "graphics devices (PCI):"; list_gpus
 } > "$LOG"
 
@@ -1249,6 +1428,7 @@ for ((i = 0; i < N; i++)); do STATE[i]=pending; done
 # Look steps up by name, so adding steps never shifts these.
 step_index() { local j; for j in "${!STEP_FN[@]}"; do [[ ${STEP_FN[j]} == "$1" ]] && { echo "$j"; return; }; done; }
 [[ $AMD_GPU == yes ]]     || STATE[$(step_index step_amd)]=skipped
+[[ $WITH_CACHYOS -eq 1 ]] || STATE[$(step_index step_cachyos)]=skipped
 [[ $WITH_GREETER -eq 1 ]] || STATE[$(step_index step_greeter)]=skipped
 
 [[ $VERBOSE -eq 1 ]] || ui_start
@@ -1293,6 +1473,9 @@ if [[ $WITH_GREETER -eq 1 ]]; then
   printf '   %s%s%s Reboot, then pick %sUmbriel%s at the Noctalia login screen.\n' "$ACC" "$SYM_DOT" "$RST" "$ACC" "$RST"
 else
   printf '   %s%s%s Log out and start Umbriel from a TTY with: %sstart-umbriel%s\n' "$ACC" "$SYM_DOT" "$RST" "$ACC" "$RST"
+fi
+if [[ $WITH_CACHYOS -eq 1 ]] && cachyos_enabled; then
+  printf '   %s%s%s After the reboot you run the CachyOS kernel; %sArch Linux (linux)%s in the boot menu is the fallback.\n' "$ACC" "$SYM_DOT" "$RST" "$ACC" "$RST"
 fi
 printf '   %s%s%s Press %sMod+Shift+/%s in Umbriel to see all keybinds.\n' "$ACC" "$SYM_DOT" "$RST" "$BOLD" "$RST"
 printf '   %s%s%s Full log: %s\n\n' "$ACC" "$SYM_DOT" "$RST" "$LOG"

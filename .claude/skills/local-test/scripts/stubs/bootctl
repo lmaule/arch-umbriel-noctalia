@@ -1,0 +1,8 @@
+#!/bin/bash
+# Stand-in bootctl: systemd-boot "installed" in $STUB_ROOT/root/boot (the test's ESP).
+b=${STUB_ROOT:?}/root/boot
+case $1 in
+  is-installed) [[ -d $b/loader ]] && { echo yes; exit 0; }; echo no; exit 1 ;;
+  --print-boot-path|--print-esp-path) echo "$b" ;;
+  *) echo "bootctl $*" ;;
+esac

@@ -22,6 +22,8 @@
 - **Umbriel + Noctalia**, both by the Noctalia developers: a scrolling-tiling compositor with blur and fluid animations, and the shell on top.
 - **Noctalia login screen** (greetd), and your login password unlocks GNOME Keyring.
 - **Matching colours everywhere:** GTK, Qt, kitty and btop follow Noctalia's theme.
+- **CachyOS repos and kernel:** packages built for your CPU, the `linux-cachyos` kernel as the default boot entry
+  (Arch's kernel stays as a fallback), and ready-built Umbriel, Helium and more, so the install compiles far less.
 - **AMD RX 9000 ready:** Mesa/RADV, firmware, 32-bit drivers and LACT, detected automatically.
 - **Apps and gaming:** Helium, Steam, Discord, Spotify, Zed, qBittorrent, ProtonPlus, Claude Desktop, MangoHud, Faugus Launcher, VM Curator.
 - **A friendly installer:** questions up front, one password prompt, a progress screen, retry/skip on errors, and a full log.
@@ -41,7 +43,7 @@ cd arch-umbriel-noctalia
 
 What happens:
 
-1. It shows what it will install and asks its questions (continue, enable multilib, …).
+1. It shows what it will install and asks its questions (continue, add CachyOS, enable multilib, …).
 2. It asks for your **sudo password once** and reuses it for the whole install.
 3. A progress screen shows each step as it runs. Everything is logged to `~/umbrinoc-install.log`.
 4. If a step fails, you see the end of the log and can **retry**, **skip** or **quit**.
@@ -50,8 +52,8 @@ What happens:
 After rebooting, choose the **Umbriel** session at the Noctalia login screen.
 
 > **Heads-up:** [Umbriel](https://github.com/noctalia-dev/umbriel) is young. Its own README says configuration keys,
-> keybinds and behaviour may change between releases, and on Arch it's only packaged as `umbriel-git` (built from its
-> latest code). If an update breaks something, `umbriel config validate` shows what changed in the config.
+> keybinds and behaviour may change between releases. With the CachyOS repos it's installed ready-built (a recent
+> snapshot); without them it's `umbriel-git` from the AUR (built from its latest code). If an update breaks something, `umbriel config validate` shows what changed in the config.
 
 ### Options
 
@@ -61,6 +63,7 @@ After rebooting, choose the **Umbriel** session at the Noctalia login screen.
 | `--no-greeter` | Skip the login screen (start Umbriel from a TTY with `start-umbriel`) |
 | `--no-blur` | Leave out the blur settings |
 | `--amd-gpu` / `--no-amd-gpu` | Force or skip the AMD driver step (default: detect an AMD card) |
+| `--no-cachyos` | Don't add the CachyOS repos and kernel (plain Arch packages; Umbriel is compiled from the AUR) |
 | `--yes` | Answer yes to every question, stop on the first error, never reboot |
 | `--verbose` | Show the full output instead of the progress screen |
 
@@ -78,6 +81,11 @@ After rebooting, choose the **Umbriel** session at the Noctalia login screen.
 | Theming | `adw-gtk-theme`, `nwg-look`, `qt5ct`, `qt6ct`, `capitaine-cursors`, `dconf` |
 | Apps | Helium¹, Steam, Discord, Spotify¹, ProtonPlus¹, Claude Desktop¹, `qbittorrent`, `zed` |
 | Gaming & VMs | `mangohud`, `goverlay`, Faugus Launcher¹, VM Curator¹ (+ `edk2-ovmf` and `swtpm` for UEFI / Windows 11 VMs) |
+
+With CachyOS (the default), the CachyOS repos (`[cachyos]` plus the `v3`, `v4` or `znver4` set that suits your CPU) are
+added above Arch's, a full update swaps in their optimised builds (including Mesa and pacman), and `linux-cachyos` +
+`linux-cachyos-headers` are installed. Umbriel, Helium, Claude Desktop, ProtonPlus, Faugus, the Noctalia greeter and
+`paru` then come ready-built from CachyOS instead of the AUR.
 
 ¹ From the AUR (`umbriel-git`, `luciole-git`, `helium-browser-bin`, `spotify`, `protonplus`, `claude-desktop`, `faugus-launcher`, `vm-curator-bin`).
 AUR packages are maintained by the community, not by the app developers. If no AUR helper is installed, `paru` is set up first.
@@ -237,10 +245,31 @@ copy your changes back.
 - **GPU control:** open LACT for fan curves and power limits. Overclocking must be enabled in LACT's settings, then reboot.
 - **More Noctalia commands:** `noctalia msg --help` lists everything you can bind to a key.
 
+## CachyOS kernel and boot entries
+
+The installer finds your bootloader and adds the CachyOS kernel to it:
+
+- **systemd-boot:** your Arch entry is copied to `loader/entries/linux-cachyos.conf` (same root, microcode and kernel
+  options; only `vmlinuz-linux-cachyos` / `initramfs-linux-cachyos.img` change), and `loader.conf` gets
+  `default linux-cachyos.conf` (the old one is kept as `loader.conf.bak.<timestamp>`).
+- **GRUB:** `grub-mkconfig` adds it to the menu. **Limine:** CachyOS's `limine-mkinitcpio-hook` adds it.
+
+Your Arch kernel stays installed and in the boot menu. If the CachyOS kernel doesn't boot, pick **Arch Linux (linux)**
+in the boot menu.
+
+**Going back to plain Arch:** make Arch the default again (`default` line in `/boot/loader/loader.conf`), remove the
+kernel with `sudo pacman -Rns linux-cachyos linux-cachyos-headers` and delete `loader/entries/linux-cachyos.conf`.
+To remove the repos too, use CachyOS's own script, which swaps the packages back to Arch's builds:
+
+```bash
+curl -O https://mirror.cachyos.org/cachyos-repo.tar.xz && tar xvf cachyos-repo.tar.xz && cd cachyos-repo && sudo ./cachyos-repo.sh --remove
+```
+
 ## Troubleshooting
 
 | Problem | What to do |
 |---|---|
+| CachyOS step failed at the full update | Usually a package conflict pacman won't resolve on its own. Run `sudo pacman -Syu` yourself, answer its questions, then re-run the installer. |
 | A step failed | Press **r** to retry, or check `~/umbrinoc-install.log`. Run with `--verbose` to watch the output live. |
 | AMD step says *skipped* | The start screen says whether an AMD GPU was found. Use `--amd-gpu` to force it. |
 | Steam says *Couldn't set up Steam data* | Something made `~/.steam/steam` a plain folder instead of a link. Re-run the installer (it fixes this and keeps a backup), or run `mv ~/.steam ~/.steam.old` and start Steam again. |
@@ -257,6 +286,8 @@ copy your changes back.
 On every push, and every Monday, a [GitHub test](.github/workflows/install-test.yml) runs the installer in an Arch
 Linux container with real packages, validates the Umbriel config with Umbriel, and checks the installed files and apps.
 A container can't boot or test the login screen and GPU, so the first install on real hardware is the final check.
+It runs with the CachyOS repos and kernel; there's no bootloader in a container, so the boot entry is tested locally
+(`local-test` skill, with a fake systemd-boot `/boot`).
 
 ## Development
 

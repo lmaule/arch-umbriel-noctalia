@@ -1,2 +1,24 @@
 #!/bin/bash
+# Stand-in curl. For CachyOS's setup archive it writes a small copy with the
+# same layout (cachyos-repo.sh naming the packages, the repo awk scripts).
 echo "curl $*"
+out=""; url=""
+while [[ $# -gt 0 ]]; do case $1 in -o) out=$2; shift ;; -*) ;; *) url=$1 ;; esac; shift; done
+if [[ $url == */cachyos-repo.tar.xz && -n $out ]]; then
+  t=$(mktemp -d); d=$t/cachyos-repo; mkdir -p "$d"
+  cat > "$d/cachyos-repo.sh" <<'SH'
+    local mirror_url="https://mirror.cachyos.org/repo/x86_64/cachyos"
+    pacman -U "${mirror_url}/cachyos-keyring-20240331-1-any.pkg.tar.zst" \
+              "${mirror_url}/cachyos-mirrorlist-27-1-any.pkg.tar.zst"    \
+              "${mirror_url}/cachyos-v3-mirrorlist-27-1-any.pkg.tar.zst" \
+              "${mirror_url}/pacman-7.1.0.r9.g54d9411-6-x86_64.pkg.tar.zst"
+SH
+  for lv in "repo:v3" "v4-repo:v4" "znver4-repo:znver4"; do
+    cat > "$d/install-${lv%%:*}.awk" <<AWK
+/^\[core\]/ && !set { print "[cachyos-${lv#*:}]"; print "Include = /etc/pacman.d/cachyos-v3-mirrorlist"; print ""; print "[cachyos]"; print "Include = /etc/pacman.d/cachyos-mirrorlist"; print ""; set=1 }
+1
+AWK
+  done
+  tar -cJf "$out" -C "$t" cachyos-repo; rm -rf "$t"
+fi
+exit 0

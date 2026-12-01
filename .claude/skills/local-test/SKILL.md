@@ -19,7 +19,15 @@ From the repo root:
 ```
 It prints the work folder, exit code, pacman transactions, packages installed,
 sudo terminal prompts (must be 0), the steps run, warnings, and the log path.
-The work folder is kept: inspect `home/` (installed configs), `home/umbrinoc-install.log`,
+It also prints the fake root's state: repos in its `pacman.conf`, the
+systemd-boot entries in its `/boot`, and `loader.conf`'s default — so the
+CachyOS step (repos above Arch's, `linux-cachyos.conf` copied from the
+archinstall-style Arch entry, made the default) is checked end to end.
+`--no-cachyos` should leave all three unchanged.
+The work folder is kept: inspect `root/` (fake `etc/pacman.conf` and `boot/`;
+the installer copy points `PACMAN_CONF` there and the stub `bootctl` reports
+`root/boot`; stub `sudo` really runs file commands only inside the work folder),
+`home/` (installed configs), `home/umbrinoc-install.log`,
 `home/pacman-transactions.log`, `home/sudo-calls.log`, `out.txt`.
 
 ## Scenarios (environment variables)

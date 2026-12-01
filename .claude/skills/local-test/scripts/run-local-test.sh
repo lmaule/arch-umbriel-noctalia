@@ -37,9 +37,20 @@ cp -r "$repo/config" "$repo/etc" "$repo/install-umbrinoc.sh" "$work/repo/"
 cp -r "$here/stubs" "$work/stubs"          # makepkg writes paru into here
 sed -i 's/^\[\[ \$EUID -eq 0 \]\] && die/false \&\& die/' "$work/repo/install-umbrinoc.sh"
 
+# A fake root: pacman.conf (Arch's default repos, multilib commented out) and a
+# systemd-boot /boot like archinstall makes, so repo and boot-entry changes
+# can be checked. The installer copy uses it instead of /etc/pacman.conf.
+mkdir -p "$work/root/etc" "$work/root/boot/loader/entries" "$work/tmp"
+printf '[options]\nArchitecture = auto\n\n[core]\nInclude = /etc/pacman.d/mirrorlist\n\n[extra]\nInclude = /etc/pacman.d/mirrorlist\n\n#[multilib]\n#Include = /etc/pacman.d/mirrorlist\n' > "$work/root/etc/pacman.conf"
+printf 'timeout 3\n#console-mode keep\n' > "$work/root/boot/loader/loader.conf"
+printf '# Created by: archinstall\ntitle   Arch Linux (linux)\nlinux   /vmlinuz-linux\ninitrd  /amd-ucode.img\ninitrd  /initramfs-linux.img\noptions root=PARTUUID=0000-test rw rootfstype=ext4\n' > "$work/root/boot/loader/entries/2025-01-01_00-00-00_linux.conf"
+sed 's/initramfs-linux.img/initramfs-linux-fallback.img/; s/(linux)/(linux-fallback)/' "$work/root/boot/loader/entries/2025-01-01_00-00-00_linux.conf" > "$work/root/boot/loader/entries/2025-01-01_00-00-00_linux-fallback.conf"
+touch "$work/root/boot/vmlinuz-linux" "$work/root/boot/vmlinuz-linux-cachyos"
+sed -i "s#^PACMAN_CONF=/etc/pacman.conf#PACMAN_CONF=$work/root/etc/pacman.conf#" "$work/repo/install-umbrinoc.sh"
+
 cat > "$work/run.sh" <<EOF
 #!/bin/bash
-exec env STUB_NOPASSWD="\${STUB_NOPASSWD-1}" XDG_RUNTIME_DIR="$work/xdg" HOME="$work/home" USER=tester \\
+exec env STUB_NOPASSWD="\${STUB_NOPASSWD-1}" STUB_ROOT="$work" TMPDIR="$work/tmp" XDG_RUNTIME_DIR="$work/xdg" HOME="$work/home" USER=tester \\
   PATH="$work/stubs:/usr/local/bin:/usr/bin:/bin" bash "$work/repo/install-umbrinoc.sh" "\$@"
 EOF
 chmod +x "$work/run.sh"
@@ -58,6 +69,9 @@ echo "sudo terminal prompts: $(count "$H/sudo-calls.log" PROMPTED)  (must be 0)"
 echo "steps run:"
 sed -E 's/\x1b\[[0-9;?]*[A-Za-z]//g' "$work/out.txt" | grep -E '^==> \[[0-9]+/[0-9]+\]|✘|Install stopped' | sed 's/^/   /'
 sed -E 's/\x1b\[[0-9;?]*[A-Za-z]//g' "$work/out.txt" | grep -E 'All done|WARNING' | sed 's/^/   /'
+echo "fake pacman.conf repos: $(grep -oE '^\[[a-z0-9-]+\]' "$work/root/etc/pacman.conf" | tr '\n' ' ')"
+echo "fake /boot entries:   $(cd "$work/root/boot/loader/entries" && ls | tr '\n' ' ')"
+echo "fake loader.conf default: $(grep -E '^default' "$work/root/boot/loader/loader.conf" || echo none)"
 echo "log: $H/umbrinoc-install.log"
 if [[ ${KEEP:-1} != 1 && $rc -eq 0 ]]; then rm -rf -- "$work"; fi
 exit "$rc"

@@ -26,6 +26,10 @@ case "$1" in
     if [[ ${#todo[@]} -eq 0 ]]; then echo " there is nothing to do"; exit 0; fi
     echo "resolving dependencies..."; printf '%s\n' "${todo[@]}" >> "$db"
     echo "(${#todo[@]} packages) installing ${todo[*]:0:4} ..."; sleep "${STUB_DELAY:-0.05}"
-    echo "TX -S ${#todo[@]} pkgs: ${todo[*]:0:6}" >> "$log" ;;
+    echo "TX -S ${#todo[@]} pkgs: ${todo[*]:0:6}" >> "$log"
+    # paru from a repo (CachyOS has it): make the stand-in paru command appear.
+    if printf '%s\n' "${todo[@]}" | grep -qx paru; then
+      cp "$(dirname "$0")/paru.real" "$(dirname "$0")/paru"; chmod +x "$(dirname "$0")/paru"
+    fi ;;
   -R*) shift; echo "removing $*" ;;
 esac

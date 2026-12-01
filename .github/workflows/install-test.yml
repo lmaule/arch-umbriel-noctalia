@@ -2,8 +2,9 @@
 # real AUR, to catch renamed/removed packages and broken config before a real
 # install does. Also validates the installed Umbriel config with Umbriel itself.
 #
-# What a container can't test: booting, the login screen actually appearing,
-# and the GPU. Services are enabled but not started (no systemd running).
+# It runs with the CachyOS repos and kernel (the default). What a container
+# can't test: booting, the boot entry (no bootloader here — the local test
+# covers it), the login screen actually appearing, and the GPU. Services are enabled but not started (no systemd running).
 name: Install test
 
 on:
@@ -62,9 +63,13 @@ jobs:
           grep -q 'pam_gnome_keyring.so' /etc/pam.d/greetd
           grep -q 'noctalia-greeter-session' /etc/greetd/config.toml
           getent passwd tester | grep -q '/usr/bin/zsh$'
+          grep -qE '^\[cachyos\]' /etc/pacman.conf                    # CachyOS repos added
+          grep -qE '^\[cachyos-(v3|v4|znver4)\]' /etc/pacman.conf
+          test -f /boot/vmlinuz-linux-cachyos                          # CachyOS kernel installed
+          pacman -Sl cachyos | grep -q ' umbriel .*installed'           # Umbriel came ready-built from CachyOS
           test -L $h/.steam/steam && test -x $h/.local/share/Steam/steam.sh   # Steam's data pre-set up
           test -f /usr/share/wayland-sessions/umbriel.desktop          # listed at the login screen
-          for p in umbriel-git xdg-desktop-portal-umbriel-git noctalia noctalia-greeter kitty zsh luciole-git xdg-terminal-exec 7zip steam discord \
+          for p in umbriel xdg-desktop-portal-umbriel linux-cachyos linux-cachyos-headers paru noctalia noctalia-greeter kitty zsh luciole-git xdg-terminal-exec 7zip steam discord \
                    spotify helium-browser-bin protonplus claude-desktop lact \
                    mangohud lib32-mangohud goverlay faugus-launcher vm-curator-bin swtpm edk2-ovmf \
                    qbittorrent zed ddcutil quickshell; do
