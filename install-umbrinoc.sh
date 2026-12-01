@@ -233,7 +233,7 @@ ensure_multilib() {
 
 # ── CachyOS ─────────────────────────────────────────────────────────────────
 # CachyOS's repos hold x86-64-v3/v4/Zen 4 builds of most Arch packages, their
-# kernel, and ready-built AUR favourites (Umbriel, Helium, paru, ...). Their
+# kernel, and ready-built AUR favourites (Umbriel, paru, ...). Their
 # own cachyos-repo.sh asks questions, so the steps it takes are done here
 # without prompts, using the files from their setup archive.
 CACHY_MIRROR=https://mirror.cachyos.org
@@ -791,35 +791,6 @@ step_files() {
   fi
 }
 
-# Helium browser (AUR, community-maintained)
-step_helium() {
-  local d mime desktop=""
-  # helium-browser-bin repackages the official Linux release.
-  if ! install_one_of "Helium browser" helium-browser-bin; then
-    warn "Get the Helium AppImage from https://github.com/imputnet/helium-linux/releases/latest"
-  fi
-
-  # Make Helium the default browser. The desktop file name depends on the package
-  # (upstream recommends helium.desktop), so find whichever one is installed.
-  for d in helium-browser.desktop helium.desktop net.imput.helium.desktop; do
-    if [[ -f /usr/share/applications/$d ]]; then desktop=$d; break; fi
-  done
-  if [[ -z $desktop ]]; then
-    desktop=$(find /usr/share/applications -maxdepth 1 -iname '*helium*.desktop' -printf '%f\n' 2>/dev/null | head -n1)
-  fi
-
-  if [[ -n $desktop ]]; then
-    info "Setting Helium ($desktop) as the default browser"
-    for mime in x-scheme-handler/http x-scheme-handler/https text/html \
-                application/xhtml+xml x-scheme-handler/about x-scheme-handler/unknown; do
-      xdg-mime default "$desktop" "$mime"
-    done
-    xdg-settings set default-web-browser "$desktop" 2>/dev/null || true
-  else
-    warn "Helium's desktop file not found — default browser not changed."
-  fi
-}
-
 # GNOME Keyring (stores share/Wi-Fi/app passwords), unlocked at login
 step_keyring() {
   local login_pam f
@@ -1005,7 +976,7 @@ EOF
 
 # Step list: function | title shown on screen.
 STEP_FN=(step_update step_cachyos step_packages step_aur step_amd step_desktop step_zsh step_fonts step_files
-         step_helium step_keyring step_noctalia step_theming step_config
+         step_keyring step_noctalia step_theming step_config
          step_greeter)
 STEP_TITLE=(
   "Updating Arch"
@@ -1017,7 +988,6 @@ STEP_TITLE=(
   "zsh, Starship and fastfetch"
   "Fonts"
   "Luciole, phones and network shares"
-  "Helium browser"
   "GNOME Keyring"
   "Noctalia shell"
   "GTK and Qt theming"
@@ -1230,7 +1200,7 @@ if [[ $WITH_CACHYOS -eq 1 ]]; then
     printf '   %s%s This CPU is older than x86-64-v3, which CachyOS needs, so its repos and kernel are skipped.%s\n' "$MUT" "$SYM_DOT" "$RST"
   fi
 fi
-printf '   %s%s%s kitty, zsh + Starship, fonts, Luciole, Helium, GNOME Keyring, GTK/Qt theming\n' "$ACC" "$SYM_DOT" "$RST"
+printf '   %s%s%s kitty, zsh + Starship, fonts, Luciole, GNOME Keyring, GTK/Qt theming\n' "$ACC" "$SYM_DOT" "$RST"
 printf '   %s%s%s your Umbriel + Noctalia config (an existing one is backed up first)\n\n' "$ACC" "$SYM_DOT" "$RST"
 
 confirm "Continue?" || exit 0

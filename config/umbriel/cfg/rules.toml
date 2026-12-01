@@ -38,7 +38,7 @@ default_position = { x = 10, y = 10, anchor = "bottom_right" }
 default_focused = false
 default_pinned = true
 
-# Bitwarden extension pop-out (Helium/Chromium): a small floating box, centred.
+# Bitwarden extension pop-out (Chromium-based browsers, e.g. Helium): a small floating box, centred.
 # Chromium names extension windows "<browser>-<extension id>-<profile>".
 [[window_rule]]
 match.app_id = "^[a-z-]+-nngceckbapebfimnlniiiahkandclblb-"

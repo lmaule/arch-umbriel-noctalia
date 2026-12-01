@@ -18,7 +18,7 @@
 
 # ─── Applications ───
 "Mod+Return" = { action = "spawn kitty", repeat = false }
-"Mod+B" = { action = "spawn helium-browser", repeat = false }
+"Mod+B" = { action = "spawn gtk-launch \"$(xdg-settings get default-web-browser)\"", repeat = false }   # your default browser
 "Mod+E" = { action = "spawn luciole", repeat = false }
 "Mod+Shift+E" = { action = "spawn zeditor", repeat = false }      # Zed, if installed (Arch names it zeditor)
 

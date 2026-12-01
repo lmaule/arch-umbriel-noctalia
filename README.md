@@ -3,8 +3,8 @@
 <p align="center">
   <b>A one-script Umbriel + Noctalia desktop for Arch Linux</b><br>
   Turns a fresh Arch install into a complete <a href="https://github.com/noctalia-dev/umbriel">Umbriel</a> desktop with the
-  <a href="https://github.com/noctalia-dev/noctalia">Noctalia</a> shell and login screen, AMD drivers, the
-  Helium browser, fonts and a themed zsh — from the official repos and the AUR, no Flatpak.
+  <a href="https://github.com/noctalia-dev/noctalia">Noctalia</a> shell and login screen, AMD drivers,
+  fonts and a themed zsh — from the official repos and the AUR, no Flatpak.
 </p>
 
 <p align="center">
@@ -23,9 +23,9 @@
 - **Noctalia login screen** (greetd), and your login password unlocks GNOME Keyring.
 - **Matching colours everywhere:** GTK, Qt, kitty and btop follow Noctalia's theme.
 - **CachyOS repos and kernel:** packages built for your CPU, the `linux-cachyos` kernel as the default boot entry
-  (Arch's kernel stays as a fallback), and ready-built Umbriel, Helium and more, so the install compiles far less.
+  (Arch's kernel stays as a fallback), and ready-built Umbriel and paru, so the install compiles far less.
 - **AMD RX 9000 ready:** Mesa/RADV, firmware and 32-bit drivers, detected automatically.
-- **Your apps, your choice:** only the Helium browser is installed; Steam, games, VMs and other apps are left for you
+- **Your apps, your choice:** no browser or apps are installed; pick your own browser, Steam, games and VMs
   (multilib is enabled, so Steam installs straight away with `sudo pacman -S steam`).
 - **A friendly installer:** questions up front, one password prompt, a progress screen, retry/skip on errors, and a full log.
 
@@ -80,13 +80,12 @@ After rebooting, choose the **Umbriel** session at the Noctalia login screen.
 | Files | Luciole¹, `xdg-user-dirs`, `gvfs` (phones, SMB, NFS, network discovery, iPhone, cameras), `avahi`, `nss-mdns`, thumbnail/archive helpers (`ffmpeg`, `ffmpegthumbnailer`, `poppler`, `7zip`), `xdg-terminal-exec` |
 | Passwords | `gnome-keyring`, `libsecret`, `seahorse` |
 | Theming | `adw-gtk-theme`, `nwg-look`, `qt5ct`, `qt6ct`, `capitaine-cursors`, `dconf` |
-| Browser | Helium¹ |
 
 With CachyOS (the default), the CachyOS repos (`[cachyos]` plus the `v3`, `v4` or `znver4` set that suits your CPU) are
 added above Arch's, a full update swaps in their optimised builds (including Mesa and pacman), and `linux-cachyos` +
-`linux-cachyos-headers` are installed. Umbriel, Helium, the Noctalia greeter and `paru` then come ready-built from CachyOS instead of the AUR.
+`linux-cachyos-headers` are installed. Umbriel, the Noctalia greeter and `paru` then come ready-built from CachyOS instead of the AUR.
 
-¹ From the AUR (`umbriel-git`, `luciole-git`, `helium-browser-bin`).
+¹ From the AUR (`umbriel-git`, `luciole-git`).
 AUR packages are maintained by the community, not by the app developers. If no AUR helper is installed, `paru` is set up first.
 To save time, AUR packages are built without debug info, link-time optimisation or test suites (your own `makepkg.conf` isn't changed).
 
@@ -107,7 +106,7 @@ To save time, AUR packages are built without debug info, link-time optimisation 
 
 **Everyday details**
 - Your login password unlocks GNOME Keyring, and `passwd` keeps the two in sync.
-- Helium is the default browser. [Luciole](https://docs.noctalia.dev/luciole/), Noctalia's file manager, opens folders
+- [Luciole](https://docs.noctalia.dev/luciole/), Noctalia's file manager, opens folders
   and is also the Open/Save dialog in other apps, in Noctalia's colours.
 - Luciole's sidebar lists Documents, Downloads, Music, Pictures and Videos, and its "Open Terminal Here" uses kitty.
 - Network shares are discoverable, and `.local` hostnames resolve.
@@ -122,7 +121,7 @@ Every system file it edits is backed up first as `<file>.bak.<timestamp>`, and r
 | Key | Action | | Key | Action |
 |---|---|---|---|---|
 | `Mod+Return` | Terminal (kitty) | | `Mod+Q` | Close window |
-| `Mod+B` | Browser (Helium) | | `Mod+T` | Toggle floating |
+| `Mod+B` | Browser (your default) | | `Mod+T` | Toggle floating |
 | `Mod+E` | Files (Luciole) | | `Mod+F` | Maximise column |
 | `Mod+Shift+E` | Text editor (Zed, if installed) | | `Mod+O` | Overview |
 | `Mod` (tap) or `Mod+Space` | App launcher | | `Mod+1`…`9` | Go to workspace |
@@ -138,7 +137,7 @@ Every system file it edits is backed up first as `<file>.bak.<timestamp>`, and r
 |---|---|
 | **Apps** | |
 | `Mod+Return` | kitty |
-| `Mod+B` | Helium |
+| `Mod+B` | Your default browser (once you've installed one) |
 | `Mod+E` | Luciole |
 | `Mod+Shift+E` | Zed (install it yourself: `sudo pacman -S zed`) |
 | **Noctalia** | |
