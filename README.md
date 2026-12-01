@@ -21,7 +21,7 @@
 
 - **Umbriel + Noctalia**, both by the Noctalia developers: a scrolling-tiling compositor with blur and fluid animations, and the shell on top.
 - **Noctalia login screen** (greetd), and your login password unlocks GNOME Keyring.
-- **Matching colours everywhere:** GTK, Qt, kitty and btop follow Noctalia's theme.
+- **Matching colours everywhere:** GTK, Qt, kitty and Luciole follow Noctalia's theme.
 - **CachyOS repos and kernel:** packages built for your CPU, the `linux-cachyos` kernel as the default boot entry
   (Arch's kernel stays as a fallback), and ready-built Umbriel and paru, so the install compiles far less.
 - **AMD RX 9000 ready:** Mesa/RADV, firmware and 32-bit drivers, detected automatically.
@@ -76,8 +76,8 @@ After rebooting, choose the **Umbriel** session at the Noctalia login screen.
 | CachyOS | Their repos (optimised builds for your CPU), `linux-cachyos`, `linux-cachyos-headers` |
 | Desktop | Umbriel¹ (with its screen-sharing portal and Xwayland), `noctalia`, `xdg-desktop-portal-gtk`, PipeWire, `polkit`, `upower`, `ddcutil`, `quickshell` |
 | Login screen | `greetd`, `noctalia-greeter` |
-| AMD GPU | `mesa`, `vulkan-radeon`, `linux-firmware-amdgpu`, 32-bit drivers, `rocm-smi-lib`, `vulkan-tools`, `mesa-utils`, `libva-utils` |
-| Terminal & shell | `kitty`, `zsh` (completions, autosuggestions, syntax highlighting), `starship`, `btop`, `fastfetch` |
+| AMD GPU | `mesa`, `vulkan-radeon`, `linux-firmware-amdgpu`, 32-bit drivers, `vulkan-tools`, `mesa-utils`, `libva-utils` |
+| Terminal & shell | `kitty`, `zsh` (completions, autosuggestions, syntax highlighting), `starship`, `fastfetch` |
 | Fonts | `noto-fonts`, `noto-fonts-cjk`, `noto-fonts-emoji`, `ttf-jetbrains-mono-nerd`, Nerd Font symbols |
 | Files | Luciole¹, `xdg-user-dirs`, `gvfs` (phones, SMB, NFS, network discovery, iPhone, cameras), `avahi`, `nss-mdns`, thumbnail/archive helpers (`ffmpeg`, `ffmpegthumbnailer`, `poppler`, `7zip`), `xdg-terminal-exec` |
 | Passwords | `gnome-keyring`, `libsecret`, `seahorse` |
@@ -103,7 +103,7 @@ To save time, AUR packages are built without debug info, link-time optimisation 
 
 **Look and feel**
 - GTK apps use `adw-gtk3`, Qt apps use qt5ct/qt6ct, with the capitaine cursor theme.
-- Noctalia's templates colour GTK, Qt, kitty and btop to match your theme (and your wallpaper, if you theme from it).
+- Noctalia's templates colour GTK, Qt, kitty and Luciole (and btop, if you install it) to match your theme (and your wallpaper, if you theme from it).
 - kitty uses JetBrains Mono Nerd Font. zsh becomes your login shell, with the Starship *Pastel Powerline* prompt and fastfetch.
 
 **Everyday details**

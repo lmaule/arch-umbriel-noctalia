@@ -423,7 +423,7 @@ install_config() {
 #  the one-go install failed.
 # ═════════════════════════════════════════════════════════════════════════════
 
-PKGS_DESKTOP=(xdg-desktop-portal-gtk kitty btop fastfetch hwdata
+PKGS_DESKTOP=(xdg-desktop-portal-gtk kitty fastfetch hwdata
               pipewire wireplumber pipewire-pulse polkit upower ddcutil
               quickshell)   # quickshell: QtQuick toolkit for custom widgets and Quickshell-based shells
 PKGS_ZSH=(zsh zsh-completions zsh-autosuggestions zsh-syntax-highlighting starship)
@@ -452,8 +452,7 @@ amd_packages() {
   local fw_pkg=linux-firmware
   # Newer Arch splits AMD firmware into linux-firmware-amdgpu.
   if pacman -Si linux-firmware-amdgpu &>/dev/null; then fw_pkg=linux-firmware-amdgpu; fi
-  AMD_PKGS=("$fw_pkg" mesa vulkan-radeon vulkan-icd-loader libva-utils vulkan-tools mesa-utils
-            rocm-smi-lib)  # rocm-smi-lib: GPU usage/temps in btop
+  AMD_PKGS=("$fw_pkg" mesa vulkan-radeon vulkan-icd-loader libva-utils vulkan-tools mesa-utils)
   if multilib_enabled; then
     AMD_PKGS+=(lib32-mesa lib32-vulkan-radeon lib32-vulkan-icd-loader)
   fi
@@ -908,15 +907,6 @@ step_config() {
     info "Saving Noctalia screenshots to ~/Pictures/Screenshots ($shots_cfg)"
     printf '# Created by install-umbrinoc.sh\n[shell.screenshot]\ndirectory = "%s"\n' \
       "$HOME/Pictures/Screenshots" > "$shots_cfg"
-  fi
-
-  # btop: Noctalia's btop colour template only switches the theme if btop.conf
-  # exists, and btop only creates it on first launch — so start one.
-  if [[ ! -f $cfg_home/btop/btop.conf ]]; then
-    info "Creating ~/.config/btop/btop.conf with Noctalia's colours"
-    mkdir -p "$cfg_home/btop"
-    printf '# Created by install-umbrinoc.sh; btop adds its other settings on first run.\ncolor_theme = "noctalia"\n' \
-      > "$cfg_home/btop/btop.conf"
   fi
 
   if command -v umbriel >/dev/null && ! umbriel config validate -c "$umbriel_dir/config.toml"; then

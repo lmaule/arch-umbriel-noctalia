@@ -10,7 +10,8 @@ polkit_agent = true  # password prompts for apps that need admin rights
 [brightness]
 enable_ddcutil = true
 
-# Colour GTK, Qt, kitty, btop and Luciole to match Noctalia (same as Settings -> Templates).
+# Colour GTK, Qt, kitty and Luciole to match Noctalia (same as Settings -> Templates).
+# btop is kept in the list so it matches too if you install it (it applies once btop has run once).
 # Run `noctalia theme --list-templates` to see the others.
 [theme.templates]
 enable_builtin_templates = true

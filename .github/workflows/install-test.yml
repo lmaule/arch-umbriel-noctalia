@@ -52,7 +52,6 @@ jobs:
           grep -q 'cfg/blur.toml' $h/.config/umbriel/config.toml
           grep -q "$h/Pictures/Screenshots" $h/.config/noctalia/screenshots.toml
           test -f $h/.config/noctalia/config.toml
-          test -f $h/.config/btop/btop.conf
           test -f $h/.config/kitty/kitty.conf
           test -f $h/.config/starship.toml
           test -d $h/Pictures/Screenshots
