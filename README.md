@@ -3,8 +3,8 @@
 <p align="center">
   <b>A one-script Umbriel + Noctalia desktop for Arch Linux</b><br>
   Turns a fresh Arch install into a complete <a href="https://github.com/noctalia-dev/umbriel">Umbriel</a> desktop with the
-  <a href="https://github.com/noctalia-dev/noctalia">Noctalia</a> shell and login screen, AMD drivers,
-  fonts and a themed zsh — from the official repos and the AUR, no Flatpak.
+  <a href="https://github.com/noctalia-dev/noctalia">Noctalia</a> shell and login screen, the CachyOS repos and
+  kernel, AMD drivers, fonts and a themed zsh — from the official repos, CachyOS and the AUR, no Flatpak.
 </p>
 
 <p align="center">
@@ -54,7 +54,8 @@ After rebooting, choose the **Umbriel** session at the Noctalia login screen.
 
 > **Heads-up:** [Umbriel](https://github.com/noctalia-dev/umbriel) is young. Its own README says configuration keys,
 > keybinds and behaviour may change between releases. With the CachyOS repos it's installed ready-built (a recent
-> snapshot); without them it's `umbriel-git` from the AUR (built from its latest code). If an update breaks something, `umbriel config validate` shows what changed in the config.
+> snapshot); without them it's `umbriel-git` from the AUR (built from its latest code). If an update breaks something,
+> `umbriel config validate` shows what changed in the config.
 
 ### Options
 
@@ -72,6 +73,7 @@ After rebooting, choose the **Umbriel** session at the Noctalia login screen.
 
 | Area | Packages |
 |---|---|
+| CachyOS | Their repos (optimised builds for your CPU), `linux-cachyos`, `linux-cachyos-headers` |
 | Desktop | Umbriel¹ (with its screen-sharing portal and Xwayland), `noctalia`, `xdg-desktop-portal-gtk`, PipeWire, `polkit`, `upower`, `ddcutil`, `quickshell` |
 | Login screen | `greetd`, `noctalia-greeter` |
 | AMD GPU | `mesa`, `vulkan-radeon`, `linux-firmware-amdgpu`, 32-bit drivers, `rocm-smi-lib`, `vulkan-tools`, `mesa-utils`, `libva-utils` |
@@ -110,7 +112,8 @@ To save time, AUR packages are built without debug info, link-time optimisation 
   and is also the Open/Save dialog in other apps, in Noctalia's colours.
 - Luciole's sidebar lists Documents, Downloads, Music, Pictures and Videos, and its "Open Terminal Here" uses kitty.
 - Network shares are discoverable, and `.local` hostnames resolve.
-- Window rules float Picture-in-Picture video, Steam's small windows and the Bitwarden extension's pop-out (a small box in the middle of the screen).
+- Window rules float Picture-in-Picture video and the Bitwarden extension's pop-out (a small box in the middle of the
+  screen), and are ready for Steam if you install it (its small windows float, its pop-ups stay in the corner).
 
 Every system file it edits is backed up first as `<file>.bak.<timestamp>`, and re-running it is safe.
 
@@ -239,7 +242,14 @@ copy your changes back.
 
 ## After installing
 
+- **Check the kernel:** `uname -r` should end in `-cachyos`.
 - **Check the GPU:** `vulkaninfo --summary` should list your Radeon card with the RADV driver.
+- **Install your apps.** Nothing beyond the desktop is installed, so add what you use, for example:
+  - a browser, then make it the default so `Mod+B` opens it:
+    `xdg-settings set default-web-browser <name>.desktop` (the names are in `/usr/share/applications`)
+  - Steam: `sudo pacman -S steam` (multilib is already on, with the 32-bit AMD drivers)
+  - AMD GPU control (fan curves, power limits): `sudo pacman -S lact && sudo systemctl enable --now lactd`
+  - AUR apps with `paru -S <name>`
 - **More Noctalia commands:** `noctalia msg --help` lists everything you can bind to a key.
 
 ## CachyOS kernel and boot entries
@@ -269,7 +279,7 @@ curl -O https://mirror.cachyos.org/cachyos-repo.tar.xz && tar xvf cachyos-repo.t
 | CachyOS step failed at the full update | Usually a package conflict pacman won't resolve on its own. Run `sudo pacman -Syu` yourself, answer its questions, then re-run the installer. |
 | A step failed | Press **r** to retry, or check `~/umbrinoc-install.log`. Run with `--verbose` to watch the output live. |
 | AMD step says *skipped* | The start screen says whether an AMD GPU was found. Use `--amd-gpu` to force it. |
-| Steam says *Couldn't set up Steam data* | Something made `~/.steam/steam` a plain folder instead of a link. Run `mv ~/.steam ~/.steam.old` and start Steam again. |
+| Steam (once installed) says *Couldn't set up Steam data* | Something made `~/.steam/steam` a plain folder instead of a link. Run `mv ~/.steam ~/.steam.old` and start Steam again. |
 | Open/Save dialogs in apps don't appear | Luciole is still young. Delete the `FileChooser` line in `~/.config/xdg-desktop-portal/umbriel-portals.conf`, then log out and back in, to use GTK's dialog instead. |
 | Saved passwords keep asking to be unlocked | Open *Passwords and Keys* and make sure the **Login** keyring's password matches your login password. |
 | Umbriel ignores your config edits | Run `umbriel config validate` to see the error. Your previous config is in `~/.config/umbriel.bak.*`. |
@@ -304,6 +314,8 @@ The scripts also work on their own, without Claude Code.
 
 - [Umbriel](https://github.com/noctalia-dev/umbriel) and [Noctalia](https://github.com/noctalia-dev/noctalia) by the
   Noctalia developers. The Umbriel config is based on Umbriel's example config and Noctalia's Umbriel guide.
+- The CachyOS repo setup uses [CachyOS](https://cachyos.org)'s own `cachyos-repo` files (keyring, mirror lists, repo
+  scripts), downloaded at install time.
 - The keybind layout and the dconf defaults come from
   [cachyos/cachyos-niri-noctalia](https://github.com/cachyos/cachyos-niri-noctalia) (GPL-3.0), originally for niri.
 
