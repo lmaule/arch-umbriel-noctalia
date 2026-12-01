@@ -476,6 +476,12 @@ step_cachyos() {
 
     # Their signing key, then the keyring, mirror lists and CachyOS's pacman
     # (it understands "Architecture = auto") — the exact files their script names.
+    # Signing someone's key needs pacman's own local key, which a keyring set
+    # up without "pacman-key --init" (e.g. Docker images) doesn't have yet.
+    if ! sudo gpg --homedir /etc/pacman.d/gnupg --list-secret-keys 2>/dev/null | grep -q '^sec'; then
+      info "Setting up pacman's local signing key"
+      sudo pacman-key --init
+    fi
     sudo pacman-key --recv-keys "$CACHY_KEY" --keyserver keyserver.ubuntu.com \
       || sudo pacman-key --recv-keys "$CACHY_KEY" --keyserver hkps://keyserver.ubuntu.com:443
     sudo pacman-key --lsign-key "$CACHY_KEY"
