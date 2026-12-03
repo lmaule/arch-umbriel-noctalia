@@ -66,8 +66,13 @@ jobs:
           grep -qE '^\[cachyos-(v3|v4|znver4)\]' /etc/pacman.conf
           test -f /boot/vmlinuz-linux-cachyos                          # CachyOS kernel installed
           pacman -Sl cachyos | grep -q ' umbriel .*installed'           # Umbriel came ready-built from CachyOS
+          test -f /etc/pacman.d/mirrorlist-backup                      # mirrors were ranked (old list kept)
+          test -f /etc/pacman.d/cachyos-mirrorlist-backup
+          test -L /etc/systemd/system/timers.target.wants/cachyos-rate-mirrors.timer   # re-ranks every ~10 days
+          test -L /etc/systemd/user/timers.target.wants/arch-update.timer             # daily update check
+          grep -q 'arch-update --tray' $h/.config/umbriel/cfg/general.toml            # update tray icon
           test -f /usr/share/wayland-sessions/umbriel.desktop          # listed at the login screen
-          for p in umbriel xdg-desktop-portal-umbriel linux-cachyos linux-cachyos-headers paru noctalia noctalia-greeter kitty zsh luciole-git xdg-terminal-exec 7zip \
+          for p in umbriel xdg-desktop-portal-umbriel linux-cachyos linux-cachyos-headers paru cachyos-rate-mirrors cachy-update libnotify noctalia noctalia-greeter kitty zsh luciole-git xdg-terminal-exec 7zip \
                    vulkan-radeon lib32-vulkan-radeon ddcutil quickshell; do
             pacman -Q "$p"
           done

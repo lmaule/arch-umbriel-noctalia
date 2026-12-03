@@ -24,6 +24,8 @@
 - **Matching colours everywhere:** GTK, Qt, kitty and Luciole follow Noctalia's theme.
 - **CachyOS repos and kernel:** packages built for your CPU, the `linux-cachyos` kernel as the default boot entry
   (Arch's kernel stays as a fallback), and ready-built Umbriel and paru, so the install compiles far less.
+- **Fast mirrors and easy updates:** your mirrors are ranked by speed (and kept that way), and a tray icon tells you
+  when updates are waiting and installs them in one click.
 - **AMD RX 9000 ready:** Mesa/RADV, firmware and 32-bit drivers, detected automatically.
 - **Your apps, your choice:** no browser or apps are installed; pick your own browser, Steam, games and VMs
   (multilib is enabled, so Steam installs straight away with `sudo pacman -S steam`).
@@ -65,7 +67,7 @@ After rebooting, choose the **Umbriel** session at the Noctalia login screen.
 | `--no-greeter` | Skip the login screen (start Umbriel from a TTY with `start-umbriel`) |
 | `--no-blur` | Leave out the blur settings |
 | `--amd-gpu` / `--no-amd-gpu` | Force or skip the AMD driver step (default: detect an AMD card) |
-| `--no-cachyos` | Don't add the CachyOS repos and kernel (plain Arch packages; Umbriel is compiled from the AUR) |
+| `--no-cachyos` | Don't add the CachyOS repos, kernel, mirror ranking and update notifier (plain Arch packages; Umbriel is compiled from the AUR) |
 | `--yes` | Answer yes to every question, stop on the first error, never reboot |
 | `--verbose` | Show the full output instead of the progress screen |
 
@@ -73,7 +75,7 @@ After rebooting, choose the **Umbriel** session at the Noctalia login screen.
 
 | Area | Packages |
 |---|---|
-| CachyOS | Their repos (optimised builds for your CPU), `linux-cachyos`, `linux-cachyos-headers` |
+| CachyOS | Their repos (optimised builds for your CPU), `linux-cachyos`, `linux-cachyos-headers`, `cachyos-rate-mirrors`, `cachy-update` (+ `libnotify`) |
 | Desktop | Umbriel¹ (with its screen-sharing portal and Xwayland), `noctalia`, `xdg-desktop-portal-gtk`, PipeWire, `polkit`, `upower`, `ddcutil`, `quickshell` |
 | Login screen | `greetd`, `noctalia-greeter` |
 | AMD GPU | `mesa`, `vulkan-radeon`, `linux-firmware-amdgpu`, 32-bit drivers, `vulkan-tools`, `mesa-utils`, `libva-utils` |
@@ -86,6 +88,8 @@ After rebooting, choose the **Umbriel** session at the Noctalia login screen.
 With CachyOS (the default), the CachyOS repos (`[cachyos]` plus the `v3`, `v4` or `znver4` set that suits your CPU) are
 added above Arch's, a full update swaps in their optimised builds (including Mesa and pacman), and `linux-cachyos` +
 `linux-cachyos-headers` are installed. Umbriel, the Noctalia greeter and `paru` then come ready-built from CachyOS instead of the AUR.
+`cachyos-rate-mirrors` ranks Arch's and CachyOS's mirrors by speed straight away (so the rest of the install downloads
+from the fastest ones), and `cachy-update` adds the update notifier — see [Updating your system](#updating-your-system).
 
 ¹ From the AUR (`umbriel-git`, `luciole-git`).
 AUR packages are maintained by the community, not by the app developers. If no AUR helper is installed, `paru` is set up first.
@@ -208,7 +212,7 @@ config/                       → copied to ~/.config/
 ├── umbriel/
 │   ├── config.toml           # just includes the files below
 │   └── cfg/
-│       ├── general.toml      # autostart, workspaces, hot corner
+│       ├── general.toml      # autostart (Noctalia, update tray icon), workspaces, hot corner
 │       ├── environment.toml  # environment variables (Qt theme, Electron)
 │       ├── input.toml        # keyboard, touchpad, mouse, cursor, touchscreen example
 │       ├── appearance.toml   # borders, rounded corners
@@ -228,7 +232,24 @@ install-umbrinoc.sh
 
 </details>
 
-## Updating
+## Updating your system
+
+With CachyOS (the default):
+
+- **Update notifier:** `cachy-update` (CachyOS's [Arch-Update](https://github.com/Antiz96/arch-update)) checks for
+  updates once a day and shows a notification. Its icon sits in Noctalia's bar tray; click it to update. It opens
+  kitty and runs the whole update: Arch news first, then repo and AUR packages (with paru), then help with `.pacnew`
+  files, orphaned packages, the package cache and services that need a restart. Run `arch-update` in a terminal to do
+  the same, or `arch-update --help` for more.
+- **Mirrors:** `cachyos-rate-mirrors` re-ranks Arch's and CachyOS's mirrors by speed about every 10 days (a systemd
+  timer). Run `sudo cachyos-rate-mirrors` to do it now; the previous lists are kept as `*-backup` in `/etc/pacman.d/`.
+  If you used `reflector`, its timer is turned off so the two don't overwrite each other.
+
+To turn them off: remove the `arch-update --tray` line from `autostart` in `~/.config/umbriel/cfg/general.toml` (tray
+icon), `sudo systemctl --global disable arch-update.timer` (daily check), or
+`sudo systemctl disable cachyos-rate-mirrors.timer` (mirror ranking).
+
+## Updating the installer
 
 ```bash
 cd arch-umbriel-noctalia

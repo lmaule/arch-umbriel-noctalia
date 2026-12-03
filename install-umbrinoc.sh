@@ -7,7 +7,7 @@
 #   --no-blur     leave out the blur settings (cfg/blur.toml)
 #   --amd-gpu     force-install AMD GPU drivers (default: auto-detect an AMD card)
 #   --no-amd-gpu  skip AMD GPU drivers
-#   --no-cachyos  don't add the CachyOS repos and kernel
+#   --no-cachyos  don't add the CachyOS repos, kernel, mirror ranking and update notifier
 #   --yes         don't ask questions (answer yes to everything, never reboot)
 #   --verbose     show the full output instead of the progress screen
 #
@@ -375,6 +375,22 @@ sdboot_add_cachyos() {
   if [[ -d /sys/firmware/efi/efivars ]]; then sudo bootctl set-default "" &>/dev/null || true; fi
 }
 
+# Rank the mirrors now. Failing to rank (offline, mirror status site down)
+# only warns: the existing mirror lists stay as they are.
+cachyos_rate_mirrors() {
+  if systemctl is-enabled reflector.timer &>/dev/null; then
+    info "Turning off reflector.timer (cachyos-rate-mirrors ranks the mirrors now)"
+    sudo systemctl disable --now reflector.timer || true
+  fi
+  info "Ranking Arch and CachyOS mirrors by speed (takes up to a minute)"
+  if sudo cachyos-rate-mirrors; then
+    { sed -n 's/^Server = //p' /etc/pacman.d/mirrorlist | head -3 | sed 's/^/   fastest: /'; } 2>/dev/null || true
+    sudo pacman -Syy
+  else
+    warn "Couldn't rank the mirrors (cachyos-rate-mirrors failed) — your mirror lists are unchanged. Run 'sudo cachyos-rate-mirrors' later."
+  fi
+}
+
 # Add boot entries for the new kernel with whichever bootloader you use.
 cachyos_bootloader() {
   if command -v bootctl >/dev/null && sudo bootctl is-installed &>/dev/null; then
@@ -517,7 +533,8 @@ step_update() {
   sudo pacman -Syu --needed --noconfirm base-devel git
 }
 
-# CachyOS repos (optimised builds for your CPU) and the CachyOS kernel. Runs
+# CachyOS repos (optimised builds for your CPU), mirror ranking, the update
+# notifier and the CachyOS kernel. Runs
 # before the big package install, so everything after uses CachyOS's builds.
 step_cachyos() {
   local tmp d level awkf mirror_url url
@@ -565,8 +582,20 @@ step_cachyos() {
     grep -E '^\[cachyos' "$PACMAN_CONF" | sed 's/^/   /'
   fi
 
-  info "Switching to CachyOS's builds (full system update)"
-  sudo pacman -Syu --noconfirm
+  # cachyos-rate-mirrors: ranks Arch's and CachyOS's mirrors by speed from
+  # where you are, and re-ranks them every ~10 days (its own timer). Installed
+  # with the full update (no partial upgrade), then run once so the kernel and
+  # every later download use the fastest mirrors.
+  info "Switching to CachyOS's builds (full system update) and adding cachyos-rate-mirrors"
+  sudo pacman -Syu --needed --noconfirm cachyos-rate-mirrors
+  cachyos_rate_mirrors
+
+  # cachy-update (CachyOS's Arch-Update): a daily update check with a desktop
+  # notification, and a tray icon (started from Umbriel's autostart, see
+  # config/umbriel/cfg/general.toml) that runs the update in a terminal.
+  info "Installing cachy-update (update notifier and tray icon)"
+  sudo pacman -S --needed --noconfirm cachy-update libnotify
+  sudo systemctl --global enable arch-update.timer
 
   info "Installing the CachyOS kernel (linux-cachyos); your Arch kernel stays as a fallback"
   sudo pacman -S --needed --noconfirm linux-cachyos linux-cachyos-headers
@@ -1020,7 +1049,7 @@ STEP_FN=(step_update step_cachyos step_packages step_aur step_amd step_desktop s
          step_greeter)
 STEP_TITLE=(
   "Updating Arch"
-  "CachyOS repos and kernel"
+  "CachyOS repos, mirrors and kernel"
   "Packages from the repos"
   "AUR helper (paru)"
   "AMD GPU drivers"
@@ -1234,7 +1263,7 @@ else
 fi
 if [[ $WITH_CACHYOS -eq 1 ]]; then
   if cachyos_enabled || cpu_supports x86-64-v3; then
-    printf '   %s%s%s CachyOS repos (optimised packages) and the CachyOS kernel\n' "$ACC" "$SYM_DOT" "$RST"
+    printf '   %s%s%s CachyOS repos (optimised packages), fastest mirrors, update notifier and the CachyOS kernel\n' "$ACC" "$SYM_DOT" "$RST"
   else
     WITH_CACHYOS=0
     printf '   %s%s This CPU is older than x86-64-v3, which CachyOS needs, so its repos and kernel are skipped.%s\n' "$MUT" "$SYM_DOT" "$RST"
@@ -1247,7 +1276,7 @@ confirm "Continue?" || exit 0
 
 # Every other question is asked now, so nothing interrupts the install later.
 if [[ $WITH_CACHYOS -eq 1 ]] && ! cachyos_enabled; then
-  confirm "Add the CachyOS repos and kernel? (faster builds of your packages; boots CachyOS by default, Arch stays as a fallback)" || WITH_CACHYOS=0
+  confirm "Add the CachyOS repos and kernel? (faster builds of your packages, fastest mirrors, update notifier; boots CachyOS by default, Arch stays as a fallback)" || WITH_CACHYOS=0
 fi
 WANT_MULTILIB=1
 if ! multilib_enabled; then

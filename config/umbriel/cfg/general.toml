@@ -2,7 +2,14 @@
 # https://docs.noctalia.dev/umbriel/configuration/#general
 
 [general]
-autostart = ["noctalia"]   # started once per session; changes need a restart
+# Started once per session (through /bin/sh); changes need a restart.
+#   noctalia: the shell (bar, launcher, notifications, lock screen)
+#   arch-update --tray: cachy-update's tray icon (CachyOS installs only; it's
+#   skipped when cachy-update isn't installed). The pause lets the bar's tray start first.
+autostart = [
+  "noctalia",
+  "command -v arch-update >/dev/null && sleep 3 && exec arch-update --tray",
+]
 show_cheatsheet = false    # don't pop up the keybind list at login (Mod+Shift+/ shows it)
 # Let apps bring their windows forward when asked, e.g. clicking a Noctalia
 # notification focuses the app that sent it.

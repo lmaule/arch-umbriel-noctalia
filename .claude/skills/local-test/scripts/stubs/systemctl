@@ -1,2 +1,4 @@
 #!/bin/bash
-[[ $1 == is-active ]] && exit 1; echo "systemctl $*"
+# Stand-in systemctl: nothing is running or enabled (so e.g. reflector.timer
+# counts as not enabled); every other command is only logged.
+[[ $1 == is-active || $1 == is-enabled ]] && exit 1; echo "systemctl $*"
