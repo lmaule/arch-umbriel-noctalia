@@ -811,10 +811,16 @@ step_files() {
     fi
   done
 
-  # Luciole: Noctalia's file manager, only packaged as luciole-git (AUR),
-  # built from its latest code.
-  info "Installing Luciole (luciole-git from the AUR)"
-  install_pkg luciole-git
+  # Luciole: Noctalia's file manager, from Arch's extra repo (ready-built).
+  # Earlier installs used the AUR's luciole-git, which conflicts with it and
+  # pacman --noconfirm won't swap them, so remove luciole-git first (only the
+  # package: your settings and the portal config stay).
+  if pacman -Qq luciole-git &>/dev/null; then
+    info "Replacing luciole-git (AUR) with luciole from the Arch repos"
+    sudo pacman -Rdd --noconfirm luciole-git
+  fi
+  info "Installing Luciole"
+  sudo pacman -S --needed --noconfirm luciole
 
   # Create ~/Desktop, ~/Documents, ~/Downloads, ~/Music, ~/Pictures, ~/Videos, ...
   xdg-user-dirs-update

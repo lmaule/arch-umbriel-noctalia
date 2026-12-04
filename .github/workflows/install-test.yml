@@ -72,7 +72,7 @@ jobs:
           test -L /etc/systemd/user/timers.target.wants/arch-update.timer             # daily update check
           grep -q 'arch-update --tray' $h/.config/umbriel/cfg/general.toml            # update tray icon
           test -f /usr/share/wayland-sessions/umbriel.desktop          # listed at the login screen
-          for p in umbriel xdg-desktop-portal-umbriel linux-cachyos linux-cachyos-headers paru cachyos-rate-mirrors cachy-update libnotify noctalia noctalia-greeter kitty zsh luciole-git xdg-terminal-exec 7zip \
+          for p in umbriel xdg-desktop-portal-umbriel linux-cachyos linux-cachyos-headers paru cachyos-rate-mirrors cachy-update libnotify noctalia noctalia-greeter kitty zsh luciole xdg-terminal-exec 7zip \
                    vulkan-radeon lib32-vulkan-radeon ddcutil quickshell; do
             pacman -Q "$p"
           done

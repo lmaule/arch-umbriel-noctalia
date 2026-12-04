@@ -81,7 +81,7 @@ After rebooting, choose the **Umbriel** session at the Noctalia login screen.
 | AMD GPU | `mesa`, `vulkan-radeon`, `linux-firmware-amdgpu`, 32-bit drivers, `vulkan-tools`, `mesa-utils`, `libva-utils` |
 | Terminal & shell | `kitty`, `zsh` (completions, autosuggestions, syntax highlighting), `starship`, `fastfetch` |
 | Fonts | `noto-fonts`, `noto-fonts-cjk`, `noto-fonts-emoji`, `ttf-jetbrains-mono-nerd`, Nerd Font symbols |
-| Files | Luciole¹, `xdg-user-dirs`, `gvfs` (phones, SMB, NFS, network discovery, iPhone, cameras), `avahi`, `nss-mdns`, thumbnail/archive helpers (`ffmpeg`, `ffmpegthumbnailer`, `poppler`, `7zip`), `xdg-terminal-exec` |
+| Files | `luciole`, `xdg-user-dirs`, `gvfs` (phones, SMB, NFS, network discovery, iPhone, cameras), `avahi`, `nss-mdns`, thumbnail/archive helpers (`ffmpeg`, `ffmpegthumbnailer`, `poppler`, `7zip`), `xdg-terminal-exec` |
 | Passwords | `gnome-keyring`, `libsecret`, `seahorse` |
 | Theming | `adw-gtk-theme`, `nwg-look`, `qt6ct`, `capitaine-cursors`, `dconf` |
 
@@ -91,7 +91,7 @@ added above Arch's, a full update swaps in their optimised builds (including Mes
 `cachyos-rate-mirrors` ranks Arch's and CachyOS's mirrors by speed straight away (so the rest of the install downloads
 from the fastest ones), and `cachy-update` adds the update notifier — see [Updating your system](#updating-your-system).
 
-¹ From the AUR (`umbriel-git`, `luciole-git`).
+¹ From the AUR (`umbriel-git`, only without CachyOS).
 AUR packages are maintained by the community, not by the app developers. If no AUR helper is installed, `paru` is set up first.
 To save time, AUR packages are built without debug info, link-time optimisation or test suites (your own `makepkg.conf` isn't changed).
 
